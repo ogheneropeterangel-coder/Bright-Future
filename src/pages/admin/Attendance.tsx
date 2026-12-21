@@ -78,31 +78,56 @@ export default function AdminAttendance() {
     absent: attendanceRecords.filter(r => r.status === 'Absent').length
   };
 
+  const exportToCSV = () => {
+    if (filteredRecords.length === 0) {
+      toast.info('No attendance records to export');
+      return;
+    }
+    const headers = ['Admission Number', 'Student Name', 'Status', 'Remarks', 'Date', 'Logged At'];
+    const rows = filteredRecords.map((record) => {
+      const student = (record as any).student;
+      return [
+        `"${student?.admission_number || ''}"`,
+        `"${student?.first_name || ''} ${student?.last_name || ''}"`,
+        `"${record.status}"`,
+        `"${(record.remark || '').replace(/"/g, '""')}"`,
+        `"${attendanceDate}"`,
+        `"${new Date(record.created_at).toLocaleString()}"`
+      ].join(',');
+    });
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `attendance-${attendanceDate}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('Attendance exported to CSV');
+  };
+
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Attendance Records</h1>
-          <p className="text-slate-500">View and monitor student attendance across the school.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Attendance Records</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Review daily student attendance logs across classes.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-200">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <input 
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-lg border border-slate-200 focus-within:border-[#1B4FD8] focus-within:ring-2 focus-within:ring-[#1B4FD8]/15">
+            <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
               type="date"
               value={attendanceDate}
               onChange={(e) => setAttendanceDate(e.target.value)}
-              className="text-sm font-medium outline-none bg-transparent"
+              className="text-sm font-medium text-[#1E293B] outline-none bg-transparent tabular-nums"
             />
           </div>
           <button
-            onClick={() => {
-              // Export CSV logic could go here
-              toast.success('Feature coming soon');
-            }}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-xl font-bold hover:bg-slate-900 transition-all active:scale-95"
+            onClick={exportToCSV}
+            className="flex items-center gap-2 px-4 py-2 bg-[#1E293B] text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="w-4 h-4" />
             Export CSV
@@ -110,42 +135,43 @@ export default function AdminAttendance() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="bg-blue-100 p-3 rounded-xl text-blue-600">
-            <Users className="w-6 h-6" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="bg-[#1B4FD8]/10 p-3 rounded-lg text-[#1B4FD8] shrink-0">
+            <Users className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Total Logged</p>
-            <p className="text-2xl font-black text-slate-900">{stats.total}</p>
+            <p className="text-xs font-medium text-slate-500">Total Logged</p>
+            <p className="text-2xl font-bold text-[#1E293B] tabular-nums mt-0.5">{stats.total}</p>
           </div>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="bg-emerald-100 p-3 rounded-xl text-emerald-600">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="bg-emerald-50 p-3 rounded-lg text-[#16A34A] shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Present</p>
-            <p className="text-2xl font-black text-slate-900">{stats.present}</p>
+            <p className="text-xs font-medium text-slate-500">Present</p>
+            <p className="text-2xl font-bold text-[#1E293B] tabular-nums mt-0.5">{stats.present}</p>
           </div>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm flex items-center gap-4">
-          <div className="bg-rose-100 p-3 rounded-xl text-rose-600">
-            <XCircle className="w-6 h-6" />
+        <div className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="bg-rose-50 p-3 rounded-lg text-rose-600 shrink-0">
+            <XCircle className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs font-bold text-slate-400 uppercase">Absent</p>
-            <p className="text-2xl font-black text-slate-900">{stats.absent}</p>
+            <p className="text-xs font-medium text-slate-500">Absent</p>
+            <p className="text-2xl font-bold text-[#1E293B] tabular-nums mt-0.5">{stats.absent}</p>
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="w-full md:w-64">
+      <div className="flex flex-col md:flex-row gap-3">
+        <div className="w-full md:w-64 relative">
+          <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="w-full px-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-medium text-[#1E293B] outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
           >
             <option value="all">All Classes</option>
             {classes.map(c => (
@@ -154,65 +180,67 @@ export default function AdminAttendance() {
           </select>
         </div>
         <div className="flex-1 relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search students..."
+            placeholder="Search students by name or admission number..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-[#1E293B] outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+        <div className="bg-white rounded-xl border border-slate-200 flex items-center justify-center p-14">
+          <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
+        </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            <table className="w-full text-left">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-100">
-                  <th className="text-left px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Student</th>
-                  <th className="text-center px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Status</th>
-                  <th className="text-left px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Remarks / Reason</th>
-                  <th className="text-left px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Logged At</th>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
+                  <th className="px-6 py-3.5">Student</th>
+                  <th className="text-center px-6 py-3.5">Status</th>
+                  <th className="px-6 py-3.5">Remarks / Reason</th>
+                  <th className="px-6 py-3.5">Logged At</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
+              <tbody className="divide-y divide-slate-100">
                 {filteredRecords.map(record => {
                   const student = (record as any).student;
                   const date = new Date(record.created_at).toLocaleString();
-                  
+
                   return (
-                    <tr key={record.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4">
+                    <tr key={record.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-6 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 font-bold">
+                          <div className="w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 text-xs font-semibold shrink-0">
                             {student?.first_name?.[0]}
                           </div>
                           <div>
-                            <p className="font-bold text-slate-900">{student?.first_name} {student?.last_name}</p>
-                            <p className="text-[10px] text-slate-400 font-mono tracking-tighter uppercase">{student?.admission_number}</p>
+                            <p className="text-sm font-semibold text-[#1E293B]">{student?.first_name} {student?.last_name}</p>
+                            <p className="text-xs text-slate-500 font-mono tabular-nums">{student?.admission_number}</p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ${
-                          record.status === 'Present' 
-                            ? 'bg-emerald-50 text-emerald-600' 
-                            : 'bg-rose-50 text-rose-600'
+                      <td className="px-6 py-3.5 text-center">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold ${
+                          record.status === 'Present'
+                            ? 'bg-emerald-50 text-[#16A34A]'
+                            : 'bg-rose-50 text-rose-700'
                         }`}>
-                          {record.status === 'Present' ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                          {record.status === 'Present' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <XCircle className="w-3.5 h-3.5" />}
                           {record.status}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-slate-600 italic">
-                          {record.remark || <span className="text-slate-300">No remarks</span>}
+                      <td className="px-6 py-3.5">
+                        <p className="text-sm text-slate-600">
+                          {record.remark || <span className="text-slate-400">No remarks</span>}
                         </p>
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-400 font-mono">
+                      <td className="px-6 py-3.5 text-xs text-slate-500 font-mono tabular-nums whitespace-nowrap">
                         {date}
                       </td>
                     </tr>
@@ -220,8 +248,8 @@ export default function AdminAttendance() {
                 })}
                 {filteredRecords.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-6 py-12 text-center text-slate-400 italic">
-                      No attendance records found for this date/class.
+                    <td colSpan={4} className="px-6 py-12 text-center text-sm text-slate-500">
+                      No attendance records found for this date or class.
                     </td>
                   </tr>
                 )}

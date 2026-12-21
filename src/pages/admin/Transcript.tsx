@@ -118,9 +118,12 @@ export default function Transcript() {
         const secondTerm = allResults?.find(r => r.subject_id === subject.id && r.term.toLowerCase().includes('2nd'));
         const thirdTerm = allResults?.find(r => r.subject_id === subject.id && r.term.toLowerCase().includes('3rd'));
 
-        const firstTermScore = firstTerm ? (firstTerm.ca1_score + firstTerm.ca2_score + firstTerm.exam_score) : 0;
-        const secondTermScore = secondTerm ? (secondTerm.ca1_score + secondTerm.ca2_score + secondTerm.exam_score) : 0;
-        const thirdTermScore = thirdTerm ? (thirdTerm.ca1_score + thirdTerm.ca2_score + thirdTerm.exam_score) : 0;
+        const getTermTotal = (r: any) =>
+          r ? (Number(r.assgnt1_score || 0) + Number(r.assgnt2_score || 0) + Number(r.ca1_score || 0) + Number(r.ca2_score || 0) + Number(r.exam_score || 0)) : 0;
+
+        const firstTermScore = getTermTotal(firstTerm);
+        const secondTermScore = getTermTotal(secondTerm);
+        const thirdTermScore = getTermTotal(thirdTerm);
 
         // Weighted calculation: 30% First, 30% Second, 40% Third
         const cumulativeTotal = (firstTermScore * 0.3) + (secondTermScore * 0.3) + (thirdTermScore * 0.4);
@@ -162,37 +165,43 @@ export default function Transcript() {
     return 'Fail';
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Student Transfer & Transcript</h1>
-          <p className="text-slate-500">Official academic record and character reference for transferring students.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Student Transfer &amp; Transcript</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Official academic record and transfer release certificate.</p>
         </div>
         {selectedStudent && (
-          <button 
+          <button
             onClick={() => handlePrint()}
-            className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all font-bold"
+            className="flex items-center gap-2 px-5 py-2.5 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] transition-colors text-sm font-semibold whitespace-nowrap shrink-0"
           >
-            <Printer className="w-5 h-5" />
+            <Printer className="w-4 h-4" />
             Print Transcript
           </button>
         )}
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        <div className="md:col-span-1 space-y-6">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="lg:col-span-1 space-y-4 no-print">
+          <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">Select Class</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Select Class</label>
               <select
                 value={selectedClass}
                 onChange={(e) => fetchStudents(e.target.value)}
-                className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
               >
                 <option value="">Choose Class</option>
                 {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
@@ -201,50 +210,54 @@ export default function Transcript() {
 
             {selectedClass && (
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-2">Select Student</label>
-                <div className="space-y-2 max-h-[400px] overflow-y-auto pr-2">
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Select Student</label>
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
                   {students.map(student => (
                     <button
                       key={student.id}
                       onClick={() => fetchTranscriptData(student)}
-                      className={`w-full text-left px-4 py-3 rounded-xl text-sm transition-all ${
-                        selectedStudent?.id === student.id 
-                          ? 'bg-blue-600 text-white shadow-md' 
-                          : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      className={`w-full text-left px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
+                        selectedStudent?.id === student.id
+                          ? 'bg-[#1B4FD8] text-white'
+                          : 'bg-slate-50 text-[#1E293B] hover:bg-slate-100'
                       }`}
                     >
-                      <div className="font-bold">{student.first_name} {student.last_name}</div>
-                      <div className={`text-[10px] ${selectedStudent?.id === student.id ? 'text-blue-100' : 'text-slate-400'}`}>
+                      <div className="font-semibold">{student.first_name} {student.last_name}</div>
+                      <div className={`text-xs font-mono tabular-nums ${selectedStudent?.id === student.id ? 'text-blue-100' : 'text-slate-500'}`}>
                         {student.admission_number}
                       </div>
                     </button>
                   ))}
+                  {students.length === 0 && (
+                    <p className="text-xs text-slate-500 py-2">No students in this class.</p>
+                  )}
                 </div>
               </div>
             )}
+
             {selectedStudent && (
-              <div className="space-y-4 pt-4 border-t border-slate-100">
-                <div className="flex items-center gap-2 text-blue-600 font-bold text-xs uppercase tracking-widest">
+              <div className="space-y-3.5 pt-4 border-t border-slate-200">
+                <div className="flex items-center gap-2 text-[#1B4FD8] font-semibold text-xs">
                   <FileText className="w-4 h-4" /> Transfer Details
                 </div>
-                
+
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Reason for Leaving</label>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Reason for Leaving</label>
                   <input
                     type="text"
                     value={reasonForLeaving}
                     onChange={(e) => setReasonForLeaving(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g. Relocation"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+                    placeholder="e.g. Family Relocation"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Conduct / Character</label>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Conduct / Character</label>
                   <select
                     value={conductRecord}
                     onChange={(e) => setConductRecord(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                   >
                     <option value="Exemplary">Exemplary</option>
                     <option value="Very Good">Very Good</option>
@@ -255,13 +268,13 @@ export default function Transcript() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 mb-1">Principal's Recommendation</label>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Principal&apos;s Recommendation</label>
                   <textarea
                     rows={3}
                     value={principalComment}
                     onChange={(e) => setPrincipalComment(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"
-                    placeholder="Brief evaluation for the new school..."
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none resize-none"
+                    placeholder="Brief evaluation for the receiving school..."
                   />
                 </div>
               </div>
@@ -269,191 +282,195 @@ export default function Transcript() {
           </div>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="lg:col-span-3">
           {fetchingResults ? (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 h-[600px] flex items-center justify-center">
-              <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+            <div className="bg-white rounded-xl border border-slate-200 h-[560px] flex items-center justify-center">
+              <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
             </div>
           ) : selectedStudent ? (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-              <div className="p-8 overflow-x-auto">
-                <div ref={reportRef} id="printable-transcript" className="min-w-[800px] bg-white p-10 relative print:p-0 print:shadow-none print:m-0 border-8 border-slate-100">
-                  {/* Watermark */}
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
-                    {settings?.school_logo_url ? (
-                      <img 
-                        src={settings.school_logo_url} 
-                        alt="Watermark" 
-                        className="w-[500px] h-[500px] object-contain opacity-[0.03]" 
-                      />
-                    ) : (
-                      <GraduationCap className="w-[500px] h-[500px] rotate-[-30deg] opacity-[0.02]" />
-                    )}
-                  </div>
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden print:border-none">
+              <div className="p-6 overflow-x-auto print:p-0">
+                <div
+                  ref={reportRef}
+                  id="printable-transcript"
+                  className="min-w-[760px] bg-white border border-slate-300 relative print:border-slate-400"
+                >
+                  {/* Top Institutional Accent Bar */}
+                  <div className="h-1.5 w-full bg-[#1B4FD8]" />
 
-                  <div className="border-4 border-double border-slate-300 p-8 relative z-10">
-                    {/* Header */}
-                    <div className="text-center mb-8">
-                      {settings?.school_logo_url && (
-                        <img src={settings.school_logo_url} alt="Logo" className="w-24 h-24 object-contain mx-auto mb-4" />
-                      )}
-                      <h1 className="text-4xl font-black text-slate-900 uppercase tracking-tighter mb-1">{settings?.school_name}</h1>
-                      <p className="text-blue-600 font-bold italic mb-4">{settings?.school_motto}</p>
-                      <div className="inline-block px-8 py-2 bg-slate-900 text-white rounded-full text-sm font-black uppercase tracking-widest">
-                        Academic Transcript & Transfer Record
+                  <div className="p-8 print:p-6">
+                    {/* Institutional Letterhead */}
+                    <div className="flex items-center justify-between gap-6 pb-5 border-b border-slate-200">
+                      <div className="w-20 h-20 border border-slate-200 rounded-lg p-1.5 flex items-center justify-center bg-white shrink-0">
+                        {settings?.school_logo_url ? (
+                          <img src={settings.school_logo_url} alt="School Crest" className="w-full h-full object-contain" referrerPolicy="no-referrer" />
+                        ) : (
+                          <GraduationCap className="w-10 h-10 text-[#1B4FD8]" />
+                        )}
+                      </div>
+
+                      <div className="flex-1 text-center">
+                        <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight uppercase">
+                          {settings?.school_name || 'Bright Future College'}
+                        </h1>
+                        {settings?.school_address && (
+                          <p className="text-xs text-slate-600 mt-0.5">{settings.school_address}</p>
+                        )}
+                        {settings?.school_motto && (
+                          <p className="text-xs font-medium text-[#1B4FD8] mt-1">{settings.school_motto}</p>
+                        )}
+                        <div className="mt-3 inline-block px-4 py-1 bg-[#1E293B] text-white text-xs font-semibold tracking-wider uppercase rounded">
+                          Official Academic Transcript &amp; Transfer Record
+                        </div>
+                      </div>
+
+                      <div className="w-28 text-right text-xs text-slate-500 shrink-0 tabular-nums">
+                        <p className="font-semibold text-[#1E293B]">Date Issued</p>
+                        <p>{new Date().toLocaleDateString()}</p>
+                        <p className="font-semibold text-[#1E293B] mt-2">Session</p>
+                        <p>{settings?.current_session || 'N/A'}</p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-8 mb-8">
-                      <div className="space-y-3">
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Student Name</span>
-                          <span className="text-sm font-bold text-slate-900">{selectedStudent.first_name} {selectedStudent.last_name} {selectedStudent.middle_name}</span>
-                        </div>
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Admission No</span>
-                          <span className="text-sm font-bold text-slate-900">{selectedStudent.admission_number}</span>
-                        </div>
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</span>
-                          <span className="text-sm font-bold text-slate-900 capitalize">{selectedStudent.gender}</span>
-                        </div>
+                    {/* Student Bio Grid */}
+                    <div className="grid grid-cols-4 gap-4 py-4 px-4 my-5 bg-[#F8FAFC] border border-slate-200 rounded-lg text-xs">
+                      <div>
+                        <span className="text-slate-500 block">Student Name</span>
+                        <span className="font-semibold text-[#1E293B] text-sm">
+                          {selectedStudent.first_name} {selectedStudent.last_name} {selectedStudent.middle_name || ''}
+                        </span>
                       </div>
-                      <div className="space-y-3">
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Current Class</span>
-                          <span className="text-sm font-bold text-slate-900">{classes.find(c => c.id === parseInt(selectedClass))?.class_name}</span>
-                        </div>
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Academic Session</span>
-                          <span className="text-sm font-bold text-slate-900">{settings?.current_session}</span>
-                        </div>
-                        <div className="flex justify-between border-b border-slate-200 pb-1">
-                          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date Issued</span>
-                          <span className="text-sm font-bold text-slate-900">{new Date().toLocaleDateString()}</span>
-                        </div>
+                      <div>
+                        <span className="text-slate-500 block">Admission Number</span>
+                        <span className="font-mono font-semibold text-[#1E293B] text-sm tabular-nums">
+                          {selectedStudent.admission_number}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Current / Last Class</span>
+                        <span className="font-semibold text-[#1E293B] text-sm">
+                          {classes.find(c => c.id === parseInt(selectedClass))?.class_name || 'N/A'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">Gender</span>
+                        <span className="font-semibold text-[#1E293B] text-sm capitalize">
+                          {selectedStudent.gender}
+                        </span>
                       </div>
                     </div>
 
-                    <table className="w-full border-collapse border border-slate-300 mb-8 shadow-sm">
+                    {/* Academic Cumulative Table */}
+                    <table className="w-full border-collapse border border-slate-300 mb-6 tabular-nums text-xs">
                       <thead>
-                        <tr className="bg-slate-900 text-white text-[10px] uppercase font-black tracking-widest">
-                          <th className="px-4 py-4 text-left border border-slate-800">S/N</th>
-                          <th className="px-4 py-4 text-left border border-slate-800">Subject</th>
-                          <th className="px-4 py-4 text-center border border-slate-800">1st Term (30%)</th>
-                          <th className="px-4 py-4 text-center border border-slate-800">2nd Term (30%)</th>
-                          <th className="px-4 py-4 text-center border border-slate-800">3rd Term (40%)</th>
-                          <th className="px-4 py-4 text-center border border-slate-800">Session Total</th>
-                          <th className="px-4 py-4 text-center border border-slate-800">Remark</th>
+                        <tr className="bg-[#1E293B] text-white font-semibold">
+                          <th className="px-3 py-2.5 text-left border border-slate-700 w-10">S/N</th>
+                          <th className="px-3 py-2.5 text-left border border-slate-700">Subject</th>
+                          <th className="px-3 py-2.5 text-center border border-slate-700">1st Term (30%)</th>
+                          <th className="px-3 py-2.5 text-center border border-slate-700">2nd Term (30%)</th>
+                          <th className="px-3 py-2.5 text-center border border-slate-700">3rd Term (40%)</th>
+                          <th className="px-3 py-2.5 text-center border border-slate-700">Session Weighted</th>
+                          <th className="px-3 py-2.5 text-center border border-slate-700">Remark</th>
                         </tr>
                       </thead>
-                      <tbody className="text-sm">
-                        {cumulativeResults.map((r, idx) => (
-                          <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-                            <td className="px-4 py-3 border border-slate-200 text-slate-400 font-bold">{idx + 1}</td>
-                            <td className="px-4 py-3 border border-slate-200 font-black text-slate-900 uppercase tracking-tight">{r.subject_name}</td>
-                            <td className="px-4 py-3 border border-slate-200 text-center font-bold text-slate-600">{r.first_term || '-'}</td>
-                            <td className="px-4 py-3 border border-slate-200 text-center font-bold text-slate-600">{r.second_term || '-'}</td>
-                            <td className="px-4 py-3 border border-slate-200 text-center font-bold text-slate-600">{r.third_term || '-'}</td>
-                            <td className="px-4 py-3 border border-slate-200 text-center font-black text-blue-600 text-base">{r.cumulative.toFixed(1)}</td>
-                            <td className="px-4 py-3 border border-slate-200 text-center">
-                              <span className={`px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest ${
-                                r.cumulative >= 45 ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                              }`}>
-                                {getRemark(r.cumulative)}
-                              </span>
+                      <tbody>
+                        {cumulativeResults.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="px-4 py-8 text-center text-slate-500 border border-slate-200">
+                              No term scores recorded for {settings?.current_session}.
                             </td>
                           </tr>
-                        ))}
+                        ) : (
+                          cumulativeResults.map((r, idx) => (
+                            <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}>
+                              <td className="px-3 py-2.5 border border-slate-200 text-slate-500 font-medium">{idx + 1}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 font-semibold text-[#1E293B]">{r.subject_name}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.first_term || '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.second_term || '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.third_term || '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center font-bold text-[#1B4FD8] text-sm">{r.cumulative.toFixed(1)}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center">
+                                <span className={`font-semibold ${r.cumulative >= 45 ? 'text-[#16A34A]' : 'text-rose-700'}`}>
+                                  {getRemark(r.cumulative)}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                       <tfoot>
-                        <tr className="bg-slate-900 text-white">
-                          <td colSpan={2} className="px-4 py-4 font-black uppercase text-xs tracking-widest border border-slate-800 text-right">Summary</td>
-                          <td colSpan={3} className="border border-slate-800"></td>
-                          <td className="px-4 py-4 text-center font-black text-lg border border-slate-800">{calculateCumulativeAverage()}%</td>
-                          <td className="border border-slate-800"></td>
+                        <tr className="bg-slate-100 font-bold text-[#1E293B]">
+                          <td colSpan={5} className="px-3 py-2.5 border border-slate-300 text-right">
+                            Cumulative Session Average ({cumulativeResults.length} Subjects)
+                          </td>
+                          <td className="px-3 py-2.5 border border-slate-300 text-center text-sm text-[#1B4FD8]">
+                            {calculateCumulativeAverage()}%
+                          </td>
+                          <td className="px-3 py-2.5 border border-slate-300 text-center">
+                            {parseFloat(calculateCumulativeAverage()) >= 45 ? 'Promoted' : 'Under Review'}
+                          </td>
                         </tr>
                       </tfoot>
                     </table>
 
-                    {/* Conduct and Transfer info */}
-                    <div className="grid grid-cols-2 gap-8 mb-8">
-                      <div className="p-6 border-2 border-slate-200 rounded-3xl bg-slate-50/50">
-                        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                          <User className="w-3 h-3" /> Student Evaluation
+                    {/* Transfer & Character Summary */}
+                    <div className="grid grid-cols-2 gap-4 mb-6 text-xs">
+                      <div className="p-4 border border-slate-200 rounded-lg bg-[#F8FAFC] space-y-2.5">
+                        <h3 className="font-semibold text-[#1E293B] pb-1.5 border-b border-slate-200">
+                          Conduct &amp; Transfer Details
                         </h3>
-                        <div className="space-y-4">
-                          <div className="flex justify-between border-b border-slate-200 pb-2">
-                            <span className="text-xs font-bold text-slate-500">General Conduct:</span>
-                            <span className="text-xs font-black text-slate-900 uppercase">{conductRecord}</span>
-                          </div>
-                          <div className="flex justify-between border-b border-slate-200 pb-2">
-                            <span className="text-xs font-bold text-slate-500">Reason for Leaving:</span>
-                            <span className="text-xs font-black text-slate-900">{reasonForLeaving}</span>
-                          </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">General Conduct:</span>
+                          <span className="font-semibold text-[#1E293B]">{conductRecord}</span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Reason for Leaving:</span>
+                          <span className="font-semibold text-[#1E293B] text-right">{reasonForLeaving}</span>
+                        </div>
+                        <div className="flex justify-between gap-2">
+                          <span className="text-slate-500">Promotion Standing:</span>
+                          <span className={`font-semibold ${parseFloat(calculateCumulativeAverage()) >= 45 ? 'text-[#16A34A]' : 'text-amber-700'}`}>
+                            {parseFloat(calculateCumulativeAverage()) >= 45 ? 'Promoted to Next Class' : 'Pending Review'}
+                          </span>
                         </div>
                       </div>
-                      <div className="p-6 border-2 border-slate-200 rounded-3xl bg-blue-50/30">
-                        <h3 className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-                          <Trophy className="w-3 h-3" /> Principal's Remark
+
+                      <div className="p-4 border border-slate-200 rounded-lg bg-[#F8FAFC] space-y-2">
+                        <h3 className="font-semibold text-[#1E293B] pb-1.5 border-b border-slate-200">
+                          Principal&apos;s Recommendation
                         </h3>
-                        <p className="text-xs font-bold text-slate-900 italic leading-relaxed">
-                          "{principalComment}"
-                        </p>
+                        <p className="text-slate-700 leading-relaxed">{principalComment}</p>
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-12 mt-12 pb-12">
-                      <div className="space-y-6">
-                        <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
-                          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                             <TrendingUp className="w-3 h-3" /> Promotion Status
-                          </div>
-                          <div className="flex items-center gap-3">
-                             {parseFloat(calculateCumulativeAverage()) >= 45 ? (
-                               <>
-                                 <CheckCircle2 className="w-6 h-6 text-emerald-600" />
-                                 <span className="text-xl font-black text-emerald-900 uppercase">Promoted to Next Grade</span>
-                               </>
-                             ) : (
-                               <>
-                                 <FileText className="w-6 h-6 text-amber-600" />
-                                 <span className="text-xl font-black text-amber-900 uppercase">To Be Decided</span>
-                               </>
-                             )}
-                          </div>
-                        </div>
+                    {/* Certification & Signatures */}
+                    <div className="p-4 border border-slate-200 rounded-lg bg-white mb-8 text-xs text-slate-700 leading-relaxed">
+                      <span className="font-semibold text-[#1E293B] block mb-1">Transfer Release Certification</span>
+                      This certifies that <span className="font-semibold text-[#1E293B]">{selectedStudent.first_name} {selectedStudent.last_name}</span>{' '}
+                      ({selectedStudent.admission_number}) has been a bonafide student of{' '}
+                      <span className="font-semibold text-[#1E293B]">{settings?.school_name || 'Bright Future College'}</span>. This official academic transcript is valid only with the principal&apos;s signature and institutional stamp.
+                    </div>
 
-                        <div className="p-4 bg-blue-50 border border-blue-100 rounded-2xl">
-                          <div className="text-[10px] font-black text-blue-400 uppercase tracking-widest mb-2 flex items-center gap-2">
-                             <BadgeCheck className="w-3 h-3" /> Transfer Release Certification
-                          </div>
-                          <p className="text-[11px] text-blue-900 leading-relaxed font-medium italic">
-                            This is to certify that {selectedStudent.first_name} {selectedStudent.last_name} has been a student of this institution. All academic requirements for the session have been met. This transcript is issued to facilitate a smooth transfer to another institution and is valid only with the official school seal and principal's signature.
-                          </p>
+                    <div className="grid grid-cols-3 gap-8 pt-6 text-center text-xs">
+                      <div>
+                        <div className="h-12 border-b border-slate-400 mb-1.5" />
+                        <p className="font-semibold text-[#1E293B]">Exam Officer</p>
+                        <p className="text-slate-500">Signature &amp; Date</p>
+                      </div>
+                      <div>
+                        <div className="h-12 border border-dashed border-slate-300 rounded flex items-center justify-center text-slate-400 mb-1.5">
+                          Official School Stamp
                         </div>
                       </div>
-
-                      <div className="flex flex-col justify-end space-y-12">
-                        <div className="text-center">
-                          <div className="w-full border-b-2 border-slate-900 mb-2 min-h-[60px] flex items-end justify-center">
-                            {/* Placeholder for Principal Signature */}
-                            <span className="text-slate-100 text-[8px]">DIGITAL SIGNATURE AREA</span>
-                          </div>
-                          <div className="text-[10px] font-black text-slate-900 uppercase tracking-widest">Principal / Head of School</div>
-                          <div className="text-[10px] font-bold text-slate-400">Signature & Date</div>
-                        </div>
-                        
-                        <div className="text-center">
-                          <div className="w-40 h-40 border-2 border-dashed border-slate-200 rounded-full mx-auto flex items-center justify-center text-slate-200 text-[10px] font-black uppercase tracking-widest">
-                            Official School Stamp
-                          </div>
-                        </div>
+                      <div>
+                        <div className="h-12 border-b border-slate-400 mb-1.5" />
+                        <p className="font-semibold text-[#1E293B]">Principal / Head of School</p>
+                        <p className="text-slate-500">Signature &amp; Date</p>
                       </div>
                     </div>
 
-                    <div className="mt-8 border-t border-slate-100 pt-4 flex justify-between items-center text-[8px] font-bold text-slate-400 uppercase tracking-widest">
-                      <span>Generated by {settings?.school_name} Management System</span>
+                    <div className="mt-6 pt-3 border-t border-slate-200 flex justify-between items-center text-[11px] text-slate-500">
+                      <span>{settings?.school_name || 'Bright Future College'} · Academic Records Office</span>
                       <span>Page 1 of 1</span>
                     </div>
                   </div>
@@ -461,10 +478,10 @@ export default function Transcript() {
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-100 h-[600px] flex flex-col items-center justify-center text-slate-400 p-8 text-center">
-              <FileText className="w-16 h-16 mb-4 opacity-20" />
-              <h3 className="text-lg font-bold text-slate-900 mb-2">Select a student</h3>
-              <p className="max-w-xs">Select a class and student from the left panel to generate their academic transcript.</p>
+            <div className="bg-white rounded-xl border border-slate-200 h-[520px] flex flex-col items-center justify-center text-slate-500 p-8 text-center">
+              <FileText className="w-12 h-12 mb-3 text-slate-300" />
+              <h3 className="text-base font-bold text-[#1E293B] mb-1">Select a Student</h3>
+              <p className="text-sm max-w-xs text-slate-500">Choose a class and student from the left panel to generate their official academic transcript.</p>
             </div>
           )}
         </div>

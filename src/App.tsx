@@ -12,6 +12,8 @@ const Register = lazy(() => import('./pages/Register'));
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const Students = lazy(() => import('./pages/admin/Students'));
+const Graduation = lazy(() => import('./pages/admin/Graduation'));
+const Alumni = lazy(() => import('./pages/admin/Alumni'));
 const Teachers = lazy(() => import('./pages/admin/Teachers'));
 const Classes = lazy(() => import('./pages/admin/Classes'));
 const Subjects = lazy(() => import('./pages/admin/Subjects'));
@@ -46,28 +48,28 @@ export default function App() {
 
   if (!isConfigured) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-orange-100">
-          <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <SettingsIcon className="w-8 h-8 text-orange-600" />
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-slate-200">
+          <div className="w-12 h-12 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-center mx-auto mb-4">
+            <SettingsIcon className="w-6 h-6 text-amber-600" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-2 uppercase tracking-tight">Configuration Required</h1>
-          <p className="text-slate-500 mb-6 leading-relaxed">
+          <h1 className="text-xl font-bold text-[#1E293B] tracking-tight mb-2">Configuration Required</h1>
+          <p className="text-sm text-slate-600 mb-6 leading-relaxed">
             Please set your Supabase credentials in the <strong>Secrets</strong> panel (Settings menu) to start using the application.
           </p>
-          <div className="space-y-3 text-left bg-slate-50 p-4 rounded-xl border border-slate-200 font-mono text-xs overflow-x-auto">
-            <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-2">Current Config Status:</p>
+          <div className="space-y-3 text-left bg-slate-50 p-4 rounded-xl border border-slate-200 font-mono text-xs overflow-x-auto tabular-nums">
+            <p className="font-semibold text-slate-500 uppercase tracking-wider text-[10px] mb-2">Current Config Status:</p>
             <div className="space-y-1">
-              <p><span className="text-blue-600 font-bold">URL:</span> {(import.meta as any).env.VITE_SUPABASE_URL ? `${(import.meta as any).env.VITE_SUPABASE_URL.trim()}${(import.meta as any).env.VITE_SUPABASE_URL !== (import.meta as any).env.VITE_SUPABASE_URL.trim() ? ' [HAS SPACES]' : ''}${/['"]/.test((import.meta as any).env.VITE_SUPABASE_URL) ? ' [HAS QUOTES]' : ''}` : 'MISSING'}</p>
-              <p><span className="text-blue-600 font-bold">KEY:</span> {(import.meta as any).env.VITE_SUPABASE_ANON_KEY ? `${(import.meta as any).env.VITE_SUPABASE_ANON_KEY.trim().substring(0, 10)}...${(import.meta as any).env.VITE_SUPABASE_ANON_KEY !== (import.meta as any).env.VITE_SUPABASE_ANON_KEY.trim() ? ' [HAS SPACES]' : ''}${/['"]/.test((import.meta as any).env.VITE_SUPABASE_ANON_KEY) ? ' [HAS QUOTES]' : ''}` : 'MISSING'}</p>
+              <p><span className="text-[#1B4FD8] font-semibold">URL:</span> {(import.meta as any).env.VITE_SUPABASE_URL ? `${(import.meta as any).env.VITE_SUPABASE_URL.trim()}${(import.meta as any).env.VITE_SUPABASE_URL !== (import.meta as any).env.VITE_SUPABASE_URL.trim() ? ' [HAS SPACES]' : ''}${/['"]/.test((import.meta as any).env.VITE_SUPABASE_URL) ? ' [HAS QUOTES]' : ''}` : 'MISSING'}</p>
+              <p><span className="text-[#1B4FD8] font-semibold">KEY:</span> {(import.meta as any).env.VITE_SUPABASE_ANON_KEY ? `${(import.meta as any).env.VITE_SUPABASE_ANON_KEY.trim().substring(0, 10)}...${(import.meta as any).env.VITE_SUPABASE_ANON_KEY !== (import.meta as any).env.VITE_SUPABASE_ANON_KEY.trim() ? ' [HAS SPACES]' : ''}${/['"]/.test((import.meta as any).env.VITE_SUPABASE_ANON_KEY) ? ' [HAS QUOTES]' : ''}` : 'MISSING'}</p>
             </div>
           </div>
-          <p className="text-[10px] text-slate-400 mt-4 font-medium">
+          <p className="text-xs text-slate-500 mt-4">
             Make sure there are no spaces or quotes in your Secrets values. If you've just set them, try refreshing the page.
           </p>
           <button 
             onClick={() => window.location.reload()}
-            className="w-full mt-6 py-3 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95"
+            className="w-full mt-6 py-2.5 bg-[#1B4FD8] text-white rounded-lg text-sm font-semibold hover:bg-[#1846C2] transition-colors"
           >
             Refresh Page
           </button>
@@ -88,6 +90,8 @@ export default function App() {
               {/* Admin Routes */}
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="/admin/students" element={<Students />} />
+              <Route path="/admin/graduation" element={<Graduation />} />
+              <Route path="/admin/alumni" element={<Alumni />} />
               <Route path="/admin/teachers" element={<Teachers />} />
               <Route path="/admin/classes" element={<Classes />} />
               <Route path="/admin/subjects" element={<Subjects />} />

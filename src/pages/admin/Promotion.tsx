@@ -118,9 +118,18 @@ export default function Promotion() {
       const term2 = studentResults.find(r => r.subject_id === subId && r.term.toLowerCase().includes('2nd'));
       const term3 = studentResults.find(r => r.subject_id === subId && r.term.toLowerCase().includes('3rd'));
 
-      const t1 = term1 ? (term1.ca1_score + term1.ca2_score + term1.exam_score) : 0;
-      const t2 = term2 ? (term2.ca1_score + term2.ca2_score + term2.exam_score) : 0;
-      const t3 = term3 ? (term3.ca1_score + term3.ca2_score + term3.exam_score) : 0;
+      const sumTerm = (r: any) =>
+        r
+          ? Number(r.assgnt1_score || 0) +
+            Number(r.assgnt2_score || 0) +
+            Number(r.ca1_score || 0) +
+            Number(r.ca2_score || 0) +
+            Number(r.exam_score || 0)
+          : 0;
+
+      const t1 = sumTerm(term1);
+      const t2 = sumTerm(term2);
+      const t3 = sumTerm(term3);
 
       weightedTotal += (t1 * 0.3) + (t2 * 0.3) + (t3 * 0.4);
     });
@@ -145,9 +154,10 @@ export default function Promotion() {
   };
 
   const filteredStudents = students.filter(s => {
+    const isActive = !s.status || s.status === 'Active';
     const matchesSearch = `${s.first_name} ${s.last_name} ${s.admission_number}`.toLowerCase().includes(search.toLowerCase());
     const matchesClass = sourceClass === 'all' || s.class_id?.toString() === sourceClass;
-    return matchesSearch && matchesClass;
+    return isActive && matchesSearch && matchesClass;
   });
 
   const totalPages = Math.ceil(filteredStudents.length / itemsPerPage);
@@ -160,8 +170,8 @@ export default function Promotion() {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-slate-900">Access Denied</h2>
-          <p className="text-slate-500">Only administrators and exam officers can access the Promotion section.</p>
+          <h2 className="text-2xl font-bold text-[#1E293B]">Access Denied</h2>
+          <p className="text-sm text-slate-500 mt-1">Only administrators and exam officers can access the Promotion section.</p>
         </div>
       </div>
     );
@@ -170,23 +180,19 @@ export default function Promotion() {
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <TrendingUp className="w-6 h-6 text-blue-600" />
-            Student Promotion
-          </h1>
-          <p className="text-slate-500">Promote students from one class to another in bulk.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Student Promotion</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Review cumulative session averages and promote active students in bulk.</p>
         </div>
       </header>
 
       {/* Promotion Controls */}
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
-        <div>
-          <label className="block text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
-            <Filter className="w-4 h-4" />
-            Filter by Current Class
+      <div className="bg-white p-5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <div className="md:col-span-4">
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            Source Class
           </label>
           <select
             value={sourceClass}
@@ -195,9 +201,9 @@ export default function Promotion() {
               setCurrentPage(1);
               setSelectedStudents([]);
             }}
-            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium"
+            className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
           >
-            <option value="all">All Classes</option>
+            <option value="all">All Active Classes</option>
             {classes.map((c) => (
               <option key={c.id} value={c.id.toString()}>
                 {c.class_name}
@@ -206,19 +212,19 @@ export default function Promotion() {
           </select>
         </div>
 
-        <div className="flex items-center justify-center py-2 hidden md:flex">
-          <ArrowRight className="w-8 h-8 text-slate-300" />
+        <div className="hidden md:flex md:col-span-1 items-center justify-center pb-2.5">
+          <ArrowRight className="w-5 h-5 text-slate-400" />
         </div>
 
-        <div>
-          <label className="block text-sm font-bold text-slate-700 mb-2">
-            Promote Selected to Class
+        <div className="md:col-span-7">
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            Target Class
           </label>
-          <div className="flex gap-3">
+          <div className="flex flex-col sm:flex-row gap-3">
             <select
               value={targetClass}
               onChange={(e) => setTargetClass(e.target.value)}
-              className="flex-1 px-4 py-2.5 bg-blue-50 border border-blue-100 text-blue-900 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-bold"
+              className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 text-[#1E293B] rounded-lg text-sm font-medium focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
             >
               <option value="">Select Target Class</option>
               {classes.map((c) => (
@@ -230,7 +236,7 @@ export default function Promotion() {
             <button
               onClick={handleBulkPromotion}
               disabled={isSubmitting || selectedStudents.length === 0 || !targetClass}
-              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-50 disabled:shadow-none transition-all font-bold flex items-center gap-2 whitespace-nowrap"
+              className="px-5 py-2.5 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] disabled:opacity-50 transition-colors text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap shrink-0 tabular-nums"
             >
               {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <TrendingUp className="w-4 h-4" />}
               Promote ({selectedStudents.length})
@@ -239,10 +245,10 @@ export default function Promotion() {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-4 border-b border-slate-100">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               type="text"
               placeholder="Search students by name or admission number..."
@@ -251,100 +257,105 @@ export default function Promotion() {
                 setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
             />
           </div>
+          <p className="text-xs text-slate-500 tabular-nums">
+            {filteredStudents.length} active students · {selectedStudents.length} selected
+          </p>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="bg-slate-50 text-slate-500 text-sm uppercase tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-semibold">
               <tr>
-                <th className="px-6 py-4 font-semibold w-12">
+                <th className="px-6 py-3.5 w-12">
                   <button onClick={toggleSelectAll} className="p-1 hover:bg-slate-200 rounded transition-colors">
                     {selectedStudents.length === filteredStudents.length && filteredStudents.length > 0 ? (
-                      <CheckSquare className="w-5 h-5 text-blue-600" />
+                      <CheckSquare className="w-4 h-4 text-[#1B4FD8]" />
                     ) : (
-                      <Square className="w-5 h-5" />
+                      <Square className="w-4 h-4 text-slate-400" />
                     )}
                   </button>
                 </th>
-                <th className="px-6 py-4 font-semibold">Admission No</th>
-                <th className="px-6 py-4 font-semibold">Student Name</th>
-                <th className="px-6 py-4 font-semibold text-center">Cumulative Avg</th>
-                <th className="px-6 py-4 font-semibold">Current Class</th>
-                <th className="px-6 py-4 font-semibold">Gender</th>
+                <th className="px-6 py-3.5">Admission No</th>
+                <th className="px-6 py-3.5">Student Name</th>
+                <th className="px-6 py-3.5 text-center">Cumulative Avg</th>
+                <th className="px-6 py-3.5">Current Class</th>
+                <th className="px-6 py-3.5">Gender</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                [1,2,3,4,5].map(i => (
+                [1, 2, 3, 4, 5].map(i => (
                   <tr key={i} className="animate-pulse">
-                    <td colSpan={5} className="px-6 py-4"><div className="h-6 bg-slate-100 rounded w-full"></div></td>
+                    <td colSpan={6} className="px-6 py-4"><div className="h-5 bg-slate-100 rounded w-full"></div></td>
                   </tr>
                 ))
               ) : paginatedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-slate-500 italic">No students found matching your criteria.</td>
+                  <td colSpan={6} className="px-6 py-12 text-center text-sm text-slate-500">No students found matching your criteria.</td>
                 </tr>
               ) : (
-                paginatedStudents.map((student) => (
-                  <tr 
-                    key={student.id} 
-                    className={`hover:bg-slate-50 transition-colors cursor-pointer ${selectedStudents.includes(student.id) ? 'bg-blue-50/50' : ''}`}
-                    onClick={() => toggleSelectStudent(student.id)}
-                  >
-                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
-                      <button onClick={() => toggleSelectStudent(student.id)} className="p-1 hover:bg-slate-200 rounded transition-colors">
-                        {selectedStudents.includes(student.id) ? (
-                          <CheckSquare className="w-5 h-5 text-blue-600" />
-                        ) : (
-                          <Square className="w-5 h-5 text-slate-300" />
-                        )}
-                      </button>
-                    </td>
-                    <td className="px-6 py-4 font-mono text-sm text-blue-600 font-bold">{student.admission_number}</td>
-                    <td className="px-6 py-4">
-                      <div className="font-bold text-slate-900">{student.first_name} {student.last_name}</div>
-                      <div className="text-xs text-slate-500">{student.middle_name}</div>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <span className={`px-3 py-1 rounded-full text-xs font-black ${
-                        parseFloat(getCumulativeAverage(student.id).toString()) >= 45 
-                          ? 'bg-emerald-100 text-emerald-700' 
-                          : 'bg-rose-100 text-rose-700'
-                      }`}>
-                        {getCumulativeAverage(student.id)}%
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="px-3 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-bold border border-slate-200">
+                paginatedStudents.map((student) => {
+                  const avg = getCumulativeAverage(student.id);
+                  const passing = parseFloat(avg.toString()) >= 45;
+                  return (
+                    <tr
+                      key={student.id}
+                      className={`hover:bg-slate-50/70 transition-colors cursor-pointer ${selectedStudents.includes(student.id) ? 'bg-[#1B4FD8]/[0.04]' : ''}`}
+                      onClick={() => toggleSelectStudent(student.id)}
+                    >
+                      <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <button onClick={() => toggleSelectStudent(student.id)} className="p-1 hover:bg-slate-200 rounded transition-colors">
+                          {selectedStudents.includes(student.id) ? (
+                            <CheckSquare className="w-4 h-4 text-[#1B4FD8]" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-300" />
+                          )}
+                        </button>
+                      </td>
+                      <td className="px-6 py-3.5 font-mono text-xs text-[#1B4FD8] font-semibold tabular-nums">{student.admission_number}</td>
+                      <td className="px-6 py-3.5">
+                        <div className="text-sm font-semibold text-[#1E293B]">{student.first_name} {student.last_name}</div>
+                        {student.middle_name && <div className="text-xs text-slate-500">{student.middle_name}</div>}
+                      </td>
+                      <td className="px-6 py-3.5 text-center">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-md text-xs font-semibold tabular-nums ${
+                          passing
+                            ? 'bg-emerald-50 text-[#16A34A]'
+                            : 'bg-rose-50 text-rose-700'
+                        }`}>
+                          {avg}%
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5 text-sm font-medium text-[#1E293B]">
                         {student.class?.class_name || 'Unassigned'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-slate-600 font-medium">{student.gender}</td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-6 py-3.5 text-sm text-slate-600">{student.gender}</td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
         {/* Pagination Footer */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <p className="text-sm text-slate-500">
-            Showing <span className="font-bold text-slate-900">{filteredStudents.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</span> to <span className="font-bold text-slate-900">{Math.min(currentPage * itemsPerPage, filteredStudents.length)}</span> of <span className="font-bold text-slate-900">{filteredStudents.length}</span> students
+        <div className="px-6 py-3.5 border-t border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <p className="text-xs text-slate-500 tabular-nums">
+            Showing <span className="font-semibold text-[#1E293B]">{filteredStudents.length > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}</span> to <span className="font-semibold text-[#1E293B]">{Math.min(currentPage * itemsPerPage, filteredStudents.length)}</span> of <span className="font-semibold text-[#1E293B]">{filteredStudents.length}</span> students
           </p>
-          <div className="flex items-center gap-2">
-            <button 
+          <div className="flex items-center gap-1.5">
+            <button
               disabled={currentPage === 1}
               onClick={(e) => {
                 e.stopPropagation();
                 setCurrentPage(prev => prev - 1);
               }}
-              className="p-2 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
+              className="p-2 border border-slate-200 bg-white rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4 text-slate-600" />
             </button>
             <div className="flex items-center gap-1">
               {[...Array(totalPages)].map((_, i) => (
@@ -354,23 +365,23 @@ export default function Promotion() {
                     e.stopPropagation();
                     setCurrentPage(i + 1);
                   }}
-                  className={`w-8 h-8 rounded-lg text-sm font-bold transition-all ${
-                    currentPage === i + 1 ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-white text-slate-600'
+                  className={`w-8 h-8 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
+                    currentPage === i + 1 ? 'bg-[#1B4FD8] text-white' : 'hover:bg-white text-slate-600'
                   }`}
                 >
                   {i + 1}
                 </button>
               ))}
             </div>
-            <button 
+            <button
               disabled={currentPage === totalPages || totalPages === 0}
               onClick={(e) => {
                 e.stopPropagation();
                 setCurrentPage(prev => prev + 1);
               }}
-              className="p-2 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
+              className="p-2 border border-slate-200 bg-white rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 text-slate-600" />
             </button>
           </div>
         </div>
@@ -379,29 +390,32 @@ export default function Promotion() {
       {/* Confirmation Modal */}
       {isConfirmModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="p-6 text-center">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <TrendingUp className="w-8 h-8 text-blue-600" />
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center gap-3">
+              <div className="w-9 h-9 bg-[#1B4FD8]/10 text-[#1B4FD8] rounded-lg flex items-center justify-center">
+                <TrendingUp className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">Confirm Promotion?</h3>
-              <p className="text-slate-500 mb-6">
-                Are you sure you want to promote <span className="font-bold text-slate-900">{selectedStudents.length}</span> students to <span className="font-bold text-blue-600">{classes.find(c => c.id.toString() === targetClass)?.class_name}</span>?
+              <h3 className="text-base font-bold text-[#1E293B]">Confirm Student Promotion</h3>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-slate-600 leading-relaxed mb-6">
+                Promote <span className="font-semibold text-[#1E293B] tabular-nums">{selectedStudents.length}</span> selected student{selectedStudents.length === 1 ? '' : 's'} to{' '}
+                <span className="font-semibold text-[#1B4FD8]">{classes.find(c => c.id.toString() === targetClass)?.class_name}</span>?
               </p>
               <div className="flex gap-3">
                 <button
                   onClick={() => setIsConfirmModalOpen(false)}
-                  className="flex-1 px-6 py-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors font-bold"
+                  className="flex-1 px-4 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={executePromotion}
                   disabled={isSubmitting}
-                  className="flex-1 px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-70 flex items-center justify-center gap-2 font-bold"
+                  className="flex-1 px-4 py-2.5 bg-[#1B4FD8] text-white text-sm font-semibold rounded-lg hover:bg-[#1846C2] disabled:opacity-60 flex items-center justify-center gap-2 transition-colors"
                 >
                   {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Confirm
+                  Confirm Promotion
                 </button>
               </div>
             </div>

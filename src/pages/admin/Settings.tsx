@@ -69,6 +69,7 @@ export default function Settings() {
 
       const updateData: any = {
         school_name: settings.school_name,
+        school_address: settings.school_address,
         school_motto: settings.school_motto,
         current_term: settings.current_term,
         current_session: settings.current_session,
@@ -80,25 +81,86 @@ export default function Settings() {
         id_card_primary_text_color: settings.id_card_primary_text_color
       };
 
-      // Only include next_term_begins if it's not null/undefined
+      // Only include optional date fields if they are not undefined
+      if (settings.end_of_term !== undefined) {
+        updateData.end_of_term = settings.end_of_term;
+      }
       if (settings.next_term_begins !== undefined) {
         updateData.next_term_begins = settings.next_term_begins;
       }
 
-      const { error } = await supabase.from('settings').update(updateData).eq('id', 1);
+      let currentUpdateData = { ...updateData };
+      let success = false;
+      let lastError = null;
+      let missingColumns: string[] = [];
 
-      if (error) {
-        // If the error is specifically about the missing column, try updating without it
-        if (error.message.includes("next_term_begins") || error.code === "42703") {
-          const { next_term_begins, ...dataWithoutNextTerm } = updateData;
-          const { error: retryError } = await supabase.from('settings').update(dataWithoutNextTerm).eq('id', 1);
-          
-          if (retryError) throw retryError;
-          
-          toast.warning('Settings saved, but "Next Term Begins" could not be updated because the column is missing in your database. Please add it to the "settings" table in Supabase.');
-        } else {
-          throw error;
+      // Try updating, pruning any missing columns dynamically if Supabase returns column cache/not found errors
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const { error } = await supabase.from('settings').update(currentUpdateData).eq('id', 1);
+        if (!error) {
+          success = true;
+          break;
         }
+
+        const isColumnError = error.code === '42703' || 
+                              error.message?.includes('column') || 
+                              error.message?.includes('schema cache');
+
+        if (isColumnError) {
+          let extractedColumn: string | null = null;
+          
+          // Match single quotes
+          const singleQuoteMatch = error.message.match(/[']([^']+)[']\s+column/i) || 
+                                  error.message.match(/column\s+[']([^']+)[']/i) || 
+                                  error.message.match(/[']([^']+)[']\s+in\s+the\s+schema\s+cache/i);
+          // Match double quotes
+          const doubleQuoteMatch = error.message.match(/column\s+"([^"]+)"/i);
+
+          if (singleQuoteMatch) {
+            extractedColumn = singleQuoteMatch[1];
+          } else if (doubleQuoteMatch) {
+            extractedColumn = doubleQuoteMatch[1];
+          } else {
+            // Check for known columns in message
+            const knownColumns = [
+              'school_address',
+              'school_logo_url', 
+              'principal_signature_url', 
+              'end_of_term',
+              'next_term_begins', 
+              'id_card_header_color', 
+              'id_card_accent_color', 
+              'id_card_primary_text_color', 
+              'id_card_font_style'
+            ];
+            for (const col of knownColumns) {
+              if (error.message.includes(col)) {
+                extractedColumn = col;
+                break;
+              }
+            }
+          }
+
+          if (extractedColumn && currentUpdateData.hasOwnProperty(extractedColumn)) {
+            delete currentUpdateData[extractedColumn];
+            missingColumns.push(extractedColumn);
+            continue;
+          } else {
+            lastError = error;
+            break;
+          }
+        } else {
+          lastError = error;
+          break;
+        }
+      }
+
+      if (!success) {
+        throw lastError || new Error('Failed to update settings');
+      }
+
+      if (missingColumns.length > 0) {
+        toast.warning(`Settings saved, but some fields (${missingColumns.join(', ')}) could not be updated because they are missing in your Supabase schema. Please run the SQL schema file in Supabase.`);
       } else {
         toast.success('Settings updated successfully');
       }
@@ -112,30 +174,30 @@ export default function Settings() {
     }
   }
 
-  if (loading) return <div className="animate-pulse space-y-8"><div className="h-64 bg-white rounded-2xl border border-slate-100"></div></div>;
+  if (loading) return <div className="space-y-6"><div className="h-64 bg-white rounded-xl border border-slate-200"></div></div>;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-8">
+    <div className="max-w-3xl mx-auto space-y-6 pb-8">
       <Toaster position="top-right" />
       
       <header>
-        <h1 className="text-2xl font-bold text-slate-900">School Settings</h1>
-        <p className="text-slate-500 mt-1">Configure your school's identity and current academic period.</p>
+        <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">School Settings</h1>
+        <p className="text-sm text-slate-500 mt-0.5">Configure school identity, term calendar dates, and document branding.</p>
       </header>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <form onSubmit={handleSubmit} className="p-8 space-y-8">
-          <div className="flex flex-col md:flex-row gap-8 items-start">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-7">
+          <div className="flex flex-col md:flex-row gap-7 items-start">
             <div className="flex-shrink-0">
-              <label className="block text-sm font-medium text-slate-700 mb-4">School Logo</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-2">School Logo</label>
               <div className="relative group">
-                <div className="w-32 h-32 rounded-2xl bg-slate-50 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden group-hover:border-blue-400 transition-colors">
+                <div className="w-28 h-28 rounded-xl bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden group-hover:border-[#1B4FD8] transition-colors">
                   {logoFile ? (
                     <img src={URL.createObjectURL(logoFile)} alt="Preview" className="w-full h-full object-contain" />
                   ) : settings?.school_logo_url ? (
                     <img src={settings.school_logo_url} alt="Logo" className="w-full h-full object-contain" />
                   ) : (
-                    <ImageIcon className="w-8 h-8 text-slate-300" />
+                    <ImageIcon className="w-7 h-7 text-slate-300" />
                   )}
                 </div>
                 <input
@@ -144,49 +206,60 @@ export default function Settings() {
                   onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
-                <div className="absolute -bottom-2 -right-2 bg-white p-2 rounded-lg shadow-md border border-slate-100 group-hover:bg-blue-50 transition-colors">
-                  <Upload className="w-4 h-4 text-blue-600" />
+                <div className="absolute -bottom-2 -right-2 bg-white p-1.5 rounded-lg border border-slate-200 group-hover:bg-blue-50 transition-colors">
+                  <Upload className="w-3.5 h-3.5 text-[#1B4FD8]" />
                 </div>
               </div>
-              <p className="text-[10px] text-slate-400 mt-3 text-center uppercase tracking-wider font-semibold">Click to change</p>
+              <p className="text-[11px] text-slate-400 mt-2.5 text-center font-medium">Click to change</p>
             </div>
 
-            <div className="flex-1 space-y-6 w-full">
+            <div className="flex-1 space-y-4 w-full">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">School Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">School Name</label>
                 <input
                   required
                   type="text"
                   value={settings?.school_name || ''}
                   onChange={(e) => setSettings({...settings!, school_name: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="Bright Future College"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">School Motto</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">School Address</label>
+                <input
+                  type="text"
+                  value={settings?.school_address || ''}
+                  onChange={(e) => setSettings({...settings!, school_address: e.target.value})}
+                  placeholder="e.g. Wukari, Taraba State"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">School Motto</label>
                 <input
                   type="text"
                   value={settings?.school_motto || ''}
                   onChange={(e) => setSettings({...settings!, school_motto: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row gap-8 items-start pt-6 border-t border-slate-100">
+          <div className="flex flex-col md:flex-row gap-7 items-start pt-6 border-t border-slate-100">
             <div className="flex-shrink-0">
-              <label className="block text-sm font-medium text-slate-700 mb-4">Principal's Signature</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-2">Principal's Signature</label>
               <div className="relative group">
-                <div className="w-48 h-20 rounded-xl bg-slate-50 border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden group-hover:border-blue-400 transition-colors">
+                <div className="w-44 h-20 rounded-xl bg-slate-50 border border-dashed border-slate-300 flex items-center justify-center overflow-hidden group-hover:border-[#1B4FD8] transition-colors">
                   {signatureFile ? (
                     <img src={URL.createObjectURL(signatureFile)} alt="Preview" className="w-full h-full object-contain" />
                   ) : settings?.principal_signature_url ? (
                     <img src={settings.principal_signature_url} alt="Signature" className="w-full h-full object-contain" />
                   ) : (
                     <div className="text-center">
-                      <ImageIcon className="w-6 h-6 text-slate-300 mx-auto" />
-                      <p className="text-[10px] text-slate-400 font-medium">None</p>
+                      <ImageIcon className="w-5 h-5 text-slate-300 mx-auto" />
+                      <p className="text-[10px] text-slate-400 font-medium mt-0.5">None</p>
                     </div>
                   )}
                 </div>
@@ -196,29 +269,26 @@ export default function Settings() {
                   onChange={(e) => setSignatureFile(e.target.files?.[0] || null)}
                   className="absolute inset-0 opacity-0 cursor-pointer"
                 />
-                <div className="absolute -bottom-2 -right-2 bg-white p-2 rounded-lg shadow-md border border-slate-100 group-hover:bg-blue-50 transition-colors">
-                  <Upload className="w-4 h-4 text-blue-600" />
+                <div className="absolute -bottom-2 -right-2 bg-white p-1.5 rounded-lg border border-slate-200 group-hover:bg-blue-50 transition-colors">
+                  <Upload className="w-3.5 h-3.5 text-[#1B4FD8]" />
                 </div>
               </div>
-              <p className="text-[10px] text-slate-400 mt-3 text-center uppercase tracking-wider font-semibold">Click to upload signature</p>
+              <p className="text-[11px] text-slate-400 mt-2.5 text-center font-medium">Upload PNG signature</p>
             </div>
             
-            <div className="flex-1 space-y-6 w-full py-4 text-slate-500 text-sm">
-              <p>Upload a clear image of the principal's signature on a white background. This will be automatically placed at the bottom of generated report cards.</p>
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-600 bg-blue-50 px-3 py-2 rounded-lg w-fit">
-                <ImageIcon className="w-4 h-4" />
-                Recommended: PNG with transparent background
-              </div>
+            <div className="flex-1 space-y-2.5 w-full py-2 text-slate-500 text-sm">
+              <p>Upload a clear signature scan on a white or transparent background. It is automatically rendered on official report cards and transcripts.</p>
+              <p className="text-xs font-medium text-[#1B4FD8]">Recommended: PNG with transparent background</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6 border-t border-slate-100">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-6 border-t border-slate-100">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Current Term</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Current Term</label>
               <select
                 value={settings?.current_term || ''}
                 onChange={(e) => setSettings({...settings!, current_term: e.target.value})}
-                className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
               >
                 <option value="1st">1st Term</option>
                 <option value="2nd">2nd Term</option>
@@ -226,12 +296,12 @@ export default function Settings() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Current Session</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Current Session</label>
               <select
                 required
                 value={settings?.current_session || ''}
                 onChange={(e) => setSettings({...settings!, current_session: e.target.value})}
-                className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none tabular-nums"
               >
                 {Array.from({ length: 21 }, (_, i) => {
                   const startYear = 2024 + i;
@@ -241,115 +311,125 @@ export default function Settings() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Next Term Begins</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">End of Term</label>
+              <input
+                type="text"
+                value={settings?.end_of_term || ''}
+                onChange={(e) => setSettings({...settings!, end_of_term: e.target.value})}
+                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+                placeholder="e.g. 27th July, 2026"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Next Term Begins</label>
               <input
                 type="text"
                 value={settings?.next_term_begins || ''}
                 onChange={(e) => setSettings({...settings!, next_term_begins: e.target.value})}
-                className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
-                placeholder="e.g. 15th April, 2026"
+                className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+                placeholder="e.g. 12th September, 2026"
               />
             </div>
           </div>
 
-          <div className="pt-8 border-t border-slate-100">
-            <h3 className="text-lg font-bold text-slate-900 mb-6 flex items-center gap-2">
-              <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                <School className="w-4 h-4 text-blue-600" />
+          <div className="pt-6 border-t border-slate-100">
+            <h3 className="text-base font-bold text-[#1E293B] mb-5 flex items-center gap-2">
+              <div className="w-7 h-7 bg-[#1B4FD8]/10 rounded-lg flex items-center justify-center">
+                <School className="w-4 h-4 text-[#1B4FD8]" />
               </div>
               ID Card Customization
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Header Color</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Header Color</label>
                 <div className="flex gap-2">
                   <input
                     type="color"
-                    value={settings?.id_card_header_color || '#2563eb'}
+                    value={settings?.id_card_header_color || '#1B4FD8'}
                     onChange={(e) => setSettings({...settings!, id_card_header_color: e.target.value})}
-                    className="w-10 h-10 border-0 rounded-lg cursor-pointer"
+                    className="w-9 h-9 border border-slate-200 rounded-lg cursor-pointer"
                   />
                   <input
                     type="text"
-                    value={settings?.id_card_header_color || '#2563eb'}
+                    value={settings?.id_card_header_color || '#1B4FD8'}
                     onChange={(e) => setSettings({...settings!, id_card_header_color: e.target.value})}
-                    className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono"
+                    className="flex-1 min-w-0 px-2.5 py-2 border border-slate-200 rounded-lg text-xs font-mono"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Accent Color</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Accent Color</label>
                 <div className="flex gap-2">
                   <input
                     type="color"
-                    value={settings?.id_card_accent_color || '#3b82f6'}
+                    value={settings?.id_card_accent_color || '#22C55E'}
                     onChange={(e) => setSettings({...settings!, id_card_accent_color: e.target.value})}
-                    className="w-10 h-10 border-0 rounded-lg cursor-pointer"
+                    className="w-9 h-9 border border-slate-200 rounded-lg cursor-pointer"
                   />
                   <input
                     type="text"
-                    value={settings?.id_card_accent_color || '#3b82f6'}
+                    value={settings?.id_card_accent_color || '#22C55E'}
                     onChange={(e) => setSettings({...settings!, id_card_accent_color: e.target.value})}
-                    className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono"
+                    className="flex-1 min-w-0 px-2.5 py-2 border border-slate-200 rounded-lg text-xs font-mono"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Text Color</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Text Color</label>
                 <div className="flex gap-2">
                   <input
                     type="color"
-                    value={settings?.id_card_primary_text_color || '#0f172a'}
+                    value={settings?.id_card_primary_text_color || '#1E293B'}
                     onChange={(e) => setSettings({...settings!, id_card_primary_text_color: e.target.value})}
-                    className="w-10 h-10 border-0 rounded-lg cursor-pointer"
+                    className="w-9 h-9 border border-slate-200 rounded-lg cursor-pointer"
                   />
                   <input
                     type="text"
-                    value={settings?.id_card_primary_text_color || '#0f172a'}
+                    value={settings?.id_card_primary_text_color || '#1E293B'}
                     onChange={(e) => setSettings({...settings!, id_card_primary_text_color: e.target.value})}
-                    className="flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono"
+                    className="flex-1 min-w-0 px-2.5 py-2 border border-slate-200 rounded-lg text-xs font-mono"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Font Style</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Font Style</label>
                 <select
                   value={settings?.id_card_font_style || 'helvetica'}
                   onChange={(e) => setSettings({...settings!, id_card_font_style: e.target.value as any})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] outline-none"
                 >
-                  <option value="helvetica">Helvetica (Standard)</option>
+                  <option value="helvetica">Helvetica</option>
                   <option value="times">Times New Roman</option>
                   <option value="courier">Courier</option>
                 </select>
               </div>
             </div>
-            <div className="mt-6 p-4 bg-slate-50 rounded-2xl flex items-center gap-4">
-              <div className="w-16 h-24 bg-white rounded-lg border border-slate-200 shadow-sm flex flex-col overflow-hidden">
-                <div style={{ backgroundColor: settings?.id_card_header_color || '#2563eb' }} className="h-4 w-full"></div>
-                <div className="p-1 flex flex-col items-center gap-1">
-                  <div className="w-10 h-10 bg-slate-100 rounded-md"></div>
-                  <div style={{ backgroundColor: settings?.id_card_accent_color || '#3b82f6' }} className="h-1 w-8 rounded-full"></div>
-                  <div className="space-y-0.5 w-full">
-                    <div className="h-1 w-full bg-slate-100 rounded-full"></div>
-                    <div className="h-1 w-2/3 bg-slate-100 rounded-full"></div>
+            <div className="mt-5 p-4 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-4">
+              <div className="w-16 h-24 bg-white rounded-lg border border-slate-200 flex flex-col overflow-hidden shrink-0">
+                <div style={{ backgroundColor: settings?.id_card_header_color || '#1B4FD8' }} className="h-4 w-full"></div>
+                <div className="p-1.5 flex flex-col items-center gap-1">
+                  <div className="w-9 h-9 bg-slate-100 rounded-sm"></div>
+                  <div style={{ backgroundColor: settings?.id_card_accent_color || '#22C55E' }} className="h-1 w-8 rounded-sm"></div>
+                  <div className="space-y-1 w-full pt-0.5">
+                    <div className="h-1 w-full bg-slate-100 rounded-sm"></div>
+                    <div className="h-1 w-2/3 bg-slate-100 rounded-sm"></div>
                   </div>
                 </div>
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900">Preview Layout</p>
-                <p className="text-xs text-slate-500">The generated PDF will follow this color scheme.</p>
+                <p className="text-sm font-semibold text-[#1E293B]">ID Card Theme Preview</p>
+                <p className="text-xs text-slate-500 mt-0.5">Generated student ID cards follow these color and font selections.</p>
               </div>
             </div>
           </div>
 
-          <div className="flex justify-end pt-4">
+          <div className="flex justify-end pt-3">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-8 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-70 flex items-center gap-2 font-semibold"
+              className="px-6 py-2.5 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] transition-colors disabled:opacity-70 flex items-center gap-2 text-sm font-semibold"
             >
-              {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               Save Changes
             </button>
           </div>

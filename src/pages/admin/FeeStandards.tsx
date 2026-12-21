@@ -117,65 +117,70 @@ export default function FeeStandards() {
     }
   }
 
-  if (loading) return <div className="animate-pulse space-y-8"><div className="h-64 bg-white rounded-3xl border border-slate-100"></div></div>;
+  if (loading) {
+    return (
+      <div className="animate-pulse space-y-6">
+        <div className="h-64 bg-white rounded-xl border border-slate-200"></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto pb-20">
+    <div className="space-y-6 max-w-5xl mx-auto pb-16">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-1">
-            <div className="p-2 bg-slate-900 rounded-xl shadow-lg">
-              <Receipt className="w-5 h-5 text-white" />
-            </div>
-            <h1 className="text-2xl font-black text-slate-900 tracking-tight">Fee Standards</h1>
-          </div>
-          <p className="text-slate-500 font-medium italic">Define required fees for each class in {settings?.current_term} Term {settings?.current_session}.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Fee Standards</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Define required tuition and fees per class · {settings?.current_term} Term · {settings?.current_session}
+          </p>
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Configuration Form */}
         <div className="lg:col-span-1">
-          <form 
+          <form
             onSubmit={saveStandard}
-            className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6 sticky top-24"
+            className="bg-white p-6 rounded-xl border border-slate-200 space-y-5 sticky top-20"
           >
-            <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-              <Plus className={`w-5 h-5 ${isEditingId ? 'text-amber-500' : 'text-brand-purple'}`} />
+            <h2 className="text-base font-bold text-[#1E293B] flex items-center gap-2">
+              <Plus className={`w-4 h-4 ${isEditingId ? 'text-amber-600' : 'text-[#1B4FD8]'}`} />
               {isEditingId ? 'Edit Fee Standard' : 'Add Fee Standard'}
             </h2>
-            
+
             <div className="space-y-4">
               <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Select Class</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Select Class</label>
                 <select
                   required
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
                   disabled={!!isEditingId}
-                  className="w-full px-4 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-purple-100 outline-none font-bold text-slate-900 transition-all cursor-pointer disabled:opacity-50"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-sm font-medium text-[#1E293B] cursor-pointer disabled:opacity-50"
                 >
                   <option value="">Choose Class...</option>
                   {classes.map(cls => (
                     <option key={cls.id} value={cls.id}>{cls.class_name}</option>
                   ))}
                 </select>
-                {isEditingId && <p className="text-[9px] text-amber-600 font-bold mt-1 px-1 uppercase tracking-tight">Class cannot be changed while editing.</p>}
+                {isEditingId && (
+                  <p className="text-xs text-amber-700 font-medium mt-1">Class cannot be changed while editing.</p>
+                )}
               </div>
 
               <div>
-                <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-1">Required Amount</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Required Amount (₦)</label>
                 <div className="relative">
-                  <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-black">₦</div>
+                  <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 font-semibold text-sm">₦</div>
                   <input
                     required
                     type="number"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="0.00"
-                    className="w-full pl-8 pr-4 py-4 bg-slate-50 border-none rounded-2xl focus:ring-4 focus:ring-purple-100 outline-none font-black text-slate-900 transition-all placeholder:text-slate-300"
+                    className="w-full pl-8 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-sm font-semibold text-[#1E293B] tabular-nums placeholder:text-slate-400"
                   />
                 </div>
               </div>
@@ -186,7 +191,7 @@ export default function FeeStandards() {
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-all active:scale-95"
+                  className="flex-1 py-2.5 bg-slate-100 text-slate-700 rounded-lg text-sm font-semibold hover:bg-slate-200 transition-colors"
                 >
                   Cancel
                 </button>
@@ -194,10 +199,10 @@ export default function FeeStandards() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className={`flex-[2] py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-xl disabled:opacity-50 active:scale-95 flex items-center justify-center gap-2 ${
-                  isEditingId 
-                    ? 'bg-amber-500 text-white shadow-amber-100 hover:bg-amber-600' 
-                    : 'bg-brand-purple text-white shadow-purple-100 hover:bg-purple-700'
+                className={`flex-[2] py-2.5 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2 text-white ${
+                  isEditingId
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-[#1B4FD8] hover:bg-[#1846C2]'
                 }`}
               >
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -205,10 +210,10 @@ export default function FeeStandards() {
               </button>
             </div>
 
-            <div className="p-4 bg-purple-50 rounded-2xl border border-purple-100 flex items-start gap-3">
-              <AlertCircle className="w-4 h-4 text-brand-purple mt-0.5 shrink-0" />
-              <p className="text-[10px] text-purple-900 font-bold leading-relaxed uppercase">
-                Revenue statistics on dashboards are calculated using these standard values.
+            <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-[#1B4FD8] mt-0.5 shrink-0" />
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Dashboard revenue projections and term fee balances are calculated from these class standards.
               </p>
             </div>
           </form>
@@ -216,59 +221,59 @@ export default function FeeStandards() {
 
         {/* Standards Table */}
         <div className="lg:col-span-2">
-          <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
-            <div className="p-8 border-b border-slate-50 flex items-center justify-between">
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <TableIcon className="w-4 h-4 text-slate-400" />
-                <h2 className="text-sm font-black text-slate-900 uppercase tracking-widest">Active Standards</h2>
+                <TableIcon className="w-4 h-4 text-slate-500" />
+                <h2 className="text-base font-bold text-[#1E293B]">Active Standards</h2>
               </div>
-              <span className="px-3 py-1 bg-slate-100 text-slate-500 rounded-full text-[10px] font-black uppercase tracking-tight">
-                {standards.length} Classes Defined
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                {standards.length} {standards.length === 1 ? 'class' : 'classes'} defined
               </span>
             </div>
-            
+
             <div className="overflow-x-auto">
               <table className="w-full text-left">
-                <thead className="bg-slate-50/50 text-slate-400 text-[10px] font-black uppercase tracking-[0.2em] border-b border-slate-50">
+                <thead className="bg-slate-50 text-slate-500 text-xs font-semibold border-b border-slate-200">
                   <tr>
-                    <th className="px-8 py-4">Class</th>
-                    <th className="px-8 py-4">Amount</th>
-                    <th className="px-8 py-4 text-right">Actions</th>
+                    <th className="px-6 py-3.5">Class</th>
+                    <th className="px-6 py-3.5">Amount</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-slate-100">
                   {standards.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-8 py-20 text-center text-slate-400 font-bold uppercase text-xs tracking-widest italic">
+                      <td colSpan={3} className="px-6 py-14 text-center text-sm text-slate-500">
                         No fee standards defined for {settings?.current_term} term.
                       </td>
                     </tr>
                   ) : (
                     standards.map((s) => (
-                      <motion.tr 
+                      <motion.tr
                         key={s.id}
                         layout
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        className="hover:bg-slate-50/30 transition-colors"
+                        className="hover:bg-slate-50/70 transition-colors"
                       >
-                        <td className="px-8 py-5">
-                          <p className="font-black text-slate-900 uppercase tracking-tight">{s.class?.class_name}</p>
+                        <td className="px-6 py-4">
+                          <p className="text-sm font-semibold text-[#1E293B]">{s.class?.class_name}</p>
                         </td>
-                        <td className="px-8 py-5">
-                          <p className="font-black text-slate-900 text-lg">₦{Number(s.amount).toLocaleString()}</p>
+                        <td className="px-6 py-4">
+                          <p className="text-base font-bold text-[#1E293B] tabular-nums">₦{Number(s.amount).toLocaleString()}</p>
                         </td>
-                        <td className="px-8 py-5 text-right">
-                          <button 
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <button
                             onClick={() => handleEdit(s)}
-                            className="p-2.5 text-amber-500 hover:bg-amber-50 rounded-xl transition-all mr-2"
+                            className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors mr-1"
                             title="Edit"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button 
+                          <button
                             onClick={() => deleteStandard(s.id)}
-                            className="p-2.5 text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
+                            className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />

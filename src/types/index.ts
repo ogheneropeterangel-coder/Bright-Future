@@ -85,6 +85,11 @@ export interface Student {
   parent_name?: string;
   parent_contact?: string;
   address?: string;
+  category?: string;
+  status?: 'Active' | 'Graduated' | 'Withdrawn';
+  graduation_year?: number;
+  graduation_session?: string;
+  former_class_id?: number;
   created_at: string;
   class?: Class;
   teacher?: Profile;
@@ -97,10 +102,14 @@ export interface Result {
   class_id: number;
   term: string;
   session: string;
+  assgnt1_score?: number;
+  assgnt2_score?: number;
   ca1_score: number;
   ca2_score: number;
   exam_score: number;
   total_score: number;
+  teacher_comment?: string;
+  teacher_sign?: string;
   created_at: string;
   student?: Student;
   subject?: Subject;
@@ -115,6 +124,7 @@ export interface Settings {
   school_motto?: string;
   current_term: string;
   current_session: string;
+  end_of_term?: string;
   next_term_begins?: string;
   principal_signature_url?: string;
   id_card_header_color?: string;

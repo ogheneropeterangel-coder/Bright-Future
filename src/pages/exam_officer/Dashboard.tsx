@@ -1,18 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
-import { Users, UserRound, School, BookOpen, TrendingUp, BarChart3, PieChart as PieChartIcon, Sparkles, Trophy, Loader2, Brain, Megaphone } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Users, UserRound, School, BookOpen, BarChart3, PieChart as PieChartIcon, Brain, Loader2, Trophy } from 'lucide-react';
 import { GoogleGenAI, Type } from "@google/genai";
 import { Toaster } from 'sonner';
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
   Cell,
   PieChart,
   Pie,
@@ -22,6 +22,7 @@ import { DashboardSkeleton } from '../../components/ui/LoadingStates';
 
 export default function ExamOfficerDashboard() {
   const { settings } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState({
     students: 0,
     teachers: 0,
@@ -52,7 +53,7 @@ export default function ExamOfficerDashboard() {
           supabase.from('classes').select('*', { count: 'exact', head: true }),
           supabase.from('subjects').select('*', { count: 'exact', head: true }),
           supabase.from('classes').select('id, class_name, students!class_id(id, first_name, last_name, admission_number)'),
-          supabase.from('results').select('student_id, ca1_score, ca2_score, exam_score, students!inner(first_name, last_name, class_id)')
+          supabase.from('results').select('*, students!inner(first_name, last_name, class_id)')
             .eq('term', settings?.current_term)
             .eq('session', settings?.current_session)
         ]);
@@ -63,6 +64,13 @@ export default function ExamOfficerDashboard() {
           classes: classesCount || 0,
           subjects: subjectsCount || 0
         });
+
+        const scoreTotal = (r: any) =>
+          (Number(r.assgnt1_score) || 0) +
+          (Number(r.assgnt2_score) || 0) +
+          (Number(r.ca1_score) || 0) +
+          (Number(r.ca2_score) || 0) +
+          (Number(r.exam_score) || 0);
 
         if (classes) {
           setClassData(classes.map((c: any) => ({
@@ -77,7 +85,7 @@ export default function ExamOfficerDashboard() {
               if (classResults.length > 0) {
                 const studentScores: Record<number, any> = {};
                 classResults.forEach((r: any) => {
-                  const total = (r.ca1_score || 0) + (r.ca2_score || 0) + (r.exam_score || 0);
+                  const total = scoreTotal(r);
                   if (total > 0) {
                     if (!studentScores[r.student_id]) {
                       const studentData = r.students as any;
@@ -103,18 +111,27 @@ export default function ExamOfficerDashboard() {
                 }
               }
             });
-            setTopStudents(topStudentsList.sort((a,b) => b.average - a.average).slice(0, 4));
+            setTopStudents(topStudentsList.sort((a, b) => b.average - a.average).slice(0, 4));
           }
         }
 
-        setPerformanceData([
-          { range: '0-39', count: 12, fill: '#ef4444' },
-          { range: '40-49', count: 25, fill: '#f97316' },
-          { range: '50-59', count: 45, fill: '#eab308' },
-          { range: '60-69', count: 68, fill: '#22c55e' },
-          { range: '70-100', count: 34, fill: '#3b82f6' },
-        ]);
-
+        const buckets = [
+          { range: '0-39', count: 0, fill: '#EF4444' },
+          { range: '40-49', count: 0, fill: '#F97316' },
+          { range: '50-59', count: 0, fill: '#EAB308' },
+          { range: '60-69', count: 0, fill: '#22C55E' },
+          { range: '70-100', count: 0, fill: '#1B4FD8' },
+        ];
+        (allResultsData || []).forEach((r: any) => {
+          const total = scoreTotal(r);
+          if (total <= 0) return;
+          if (total < 40) buckets[0].count++;
+          else if (total < 50) buckets[1].count++;
+          else if (total < 60) buckets[2].count++;
+          else if (total < 70) buckets[3].count++;
+          else buckets[4].count++;
+        });
+        setPerformanceData(buckets.filter(b => b.count > 0));
       } catch (error) {
         console.error('Error fetching stats:', error);
       } finally {
@@ -130,12 +147,12 @@ export default function ExamOfficerDashboard() {
     try {
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const model = "gemini-3.1-pro-preview";
-      
+
       const prompt = `You are an expert Educational Analyst. Analyze the performance of a student:
       Student Name: ${student.name}
       Class: ${student.class}
       Average Score: ${student.average.toFixed(1)}
-      
+
       Provide a brief (2-3 sentences) professional insight.`;
 
       const result = await ai.models.generateContent({
@@ -158,155 +175,161 @@ export default function ExamOfficerDashboard() {
         const parsed = JSON.parse(text);
         setAiInsights(prev => ({ ...prev, [student.id]: parsed.insight }));
       }
-    } catch (error) {
-      setAiInsights(prev => ({ ...prev, [student.id]: "Demonstrates consistent academic performance and strong understanding of core subjects." }));
+    } catch {
+      setAiInsights(prev => ({ ...prev, [student.id]: "Consistent academic mastery across core subjects with strong overall average performance." }));
     } finally {
       setAnalyzingId(null);
     }
   }
 
   const cards = useMemo(() => [
-    { label: 'Enrolled Students', value: stats.students, icon: Users, color: 'bg-blue-500' },
-    { label: 'Staff Members', value: stats.teachers, icon: UserRound, color: 'bg-purple-500' },
-    { label: 'Active Classes', value: stats.classes, icon: School, color: 'bg-emerald-500' },
-    { label: 'Curriculum Subjects', value: stats.subjects, icon: BookOpen, color: 'bg-orange-500' },
+    { label: 'Enrolled Students', value: stats.students, icon: Users, iconCls: 'bg-blue-50 text-[#1B4FD8]' },
+    { label: 'Teachers', value: stats.teachers, icon: UserRound, iconCls: 'bg-slate-100 text-[#1E293B]' },
+    { label: 'Active Classes', value: stats.classes, icon: School, iconCls: 'bg-emerald-50 text-[#22C55E]' },
+    { label: 'Subjects', value: stats.subjects, icon: BookOpen, iconCls: 'bg-amber-50 text-amber-600' },
   ], [stats.students, stats.teachers, stats.classes, stats.subjects]);
 
   if (loading) return <DashboardSkeleton />;
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12">
       <Toaster position="top-right" />
+
       <header>
-        <h1 className="text-3xl font-bold text-slate-900 uppercase italic tracking-tight">Exam Officer Dashboard</h1>
-        <p className="text-slate-500 mt-1 uppercase text-xs font-bold tracking-widest">Academic & Examination Management Overview</p>
+        <h1 className="text-2xl font-bold text-[#1E293B]">Examination Overview</h1>
+        <p className="text-sm text-slate-500 mt-1">Academic grading, broadsheet tracking, and examination readiness.</p>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {cards.map((card, index) => (
-          <motion.div
-            key={card.label}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
-            className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex items-center gap-4"
-          >
-            <div className={`${card.color} p-4 rounded-xl text-white shadow-lg`}>
-              <card.icon className="w-6 h-6" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {cards.map((card) => (
+          <div key={card.label} className="bg-white p-5 rounded-xl border border-slate-200 flex items-center gap-4">
+            <div className={`${card.iconCls} w-10 h-10 rounded-lg flex items-center justify-center shrink-0`}>
+              <card.icon className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-sm font-medium text-slate-500">{card.label}</p>
-              <p className="text-2xl font-bold text-slate-900">{card.value}</p>
+              <p className="text-xs font-medium text-slate-500">{card.label}</p>
+              <p className="text-xl font-bold text-[#1E293B] font-mono tabular-nums mt-0.5">{card.value}</p>
             </div>
-          </motion.div>
+          </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-          <h2 className="text-xl font-bold text-slate-900 mb-6">Academic Quick Actions</h2>
-          <div className="grid grid-cols-2 gap-4">
-            <button 
-              onClick={() => window.location.href = '/admin/scores'}
-              className="p-4 bg-emerald-50 hover:bg-emerald-100 rounded-xl text-left transition-colors border border-emerald-200 group"
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
+          <h2 className="text-base font-bold text-[#1E293B]">Academic Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => navigate('/admin/scores')}
+              className="p-4 bg-slate-50 hover:bg-slate-100 rounded-lg text-left transition-colors border border-slate-200"
             >
-              <p className="font-semibold text-emerald-900 group-hover:text-emerald-600 transition-colors">Manage Scores</p>
-              <p className="text-xs text-emerald-500 mt-1">Update student marks</p>
+              <p className="font-semibold text-sm text-[#1E293B]">Manage Scores</p>
+              <p className="text-xs text-slate-500 mt-0.5">Update student marks</p>
             </button>
-            <button 
-              onClick={() => window.location.href = '/admin/results'}
-              className="p-4 bg-blue-50 hover:bg-blue-100 rounded-xl text-left transition-colors border border-blue-200 group"
+            <button
+              onClick={() => navigate('/admin/results')}
+              className="p-4 bg-slate-50 hover:bg-slate-100 rounded-lg text-left transition-colors border border-slate-200"
             >
-              <p className="font-semibold text-blue-900 group-hover:text-blue-600 transition-colors">Print Results</p>
-              <p className="text-xs text-blue-500 mt-1">Generate report cards</p>
+              <p className="font-semibold text-sm text-[#1E293B]">Report Cards</p>
+              <p className="text-xs text-slate-500 mt-0.5">Review and print dossiers</p>
             </button>
-            <button 
-              onClick={() => window.location.href = '/admin/permits'}
-              className="p-4 bg-purple-50 hover:bg-purple-100 rounded-xl text-left transition-colors border border-purple-200 group"
+            <button
+              onClick={() => navigate('/admin/permits')}
+              className="p-4 bg-slate-50 hover:bg-slate-100 rounded-lg text-left transition-colors border border-slate-200"
             >
-              <p className="font-semibold text-purple-900 group-hover:text-purple-600 transition-colors">Exam Permits</p>
-              <p className="text-xs text-purple-500 mt-1">Generate exam passes</p>
+              <p className="font-semibold text-sm text-[#1E293B]">Exam Permits</p>
+              <p className="text-xs text-slate-500 mt-0.5">Generate exam passes</p>
             </button>
-            <button 
-              onClick={() => window.location.href = '/admin/attendance'}
-              className="p-4 bg-orange-50 hover:bg-orange-100 rounded-xl text-left transition-colors border border-orange-200 group"
+            <button
+              onClick={() => navigate('/admin/attendance')}
+              className="p-4 bg-slate-50 hover:bg-slate-100 rounded-lg text-left transition-colors border border-slate-200"
             >
-              <p className="font-semibold text-orange-900 group-hover:text-orange-600 transition-colors">Attendance</p>
-              <p className="text-xs text-orange-500 mt-1">View status reports</p>
+              <p className="font-semibold text-sm text-[#1E293B]">Attendance</p>
+              <p className="text-xs text-slate-500 mt-0.5">View term attendance</p>
             </button>
           </div>
         </div>
 
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-           <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-blue-600 rounded-xl shadow-lg shadow-blue-200">
-              <Sparkles className="w-5 h-5 text-white" />
-            </div>
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">Top Academic Performers</h2>
+        <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#1E293B]">Top Academic Performers</h2>
+            <Trophy className="w-4 h-4 text-[#1B4FD8]" />
           </div>
-          <div className="space-y-4">
-            {topStudents.map((student) => (
-              <div key={student.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <div className="flex items-center justify-between mb-2">
-                   <p className="font-bold text-slate-900 uppercase text-sm">{student.name}</p>
-                   <span className="text-blue-600 font-black">{student.average.toFixed(1)}%</span>
+          <div className="space-y-3">
+            {topStudents.length > 0 ? topStudents.map((student) => (
+              <div key={student.id} className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-sm text-[#1E293B]">{student.name}</p>
+                    <p className="text-xs text-slate-500">{student.class}</p>
+                  </div>
+                  <span className="font-mono font-bold text-sm text-[#1B4FD8] tabular-nums">
+                    {student.average.toFixed(1)}%
+                  </span>
                 </div>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{student.class}</p>
-                <AnimatePresence mode="wait">
-                  {aiInsights[student.id] ? (
-                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-xs text-slate-500 italic">
-                      {aiInsights[student.id]}
-                    </motion.p>
-                  ) : (
-                    <button 
-                      onClick={() => generateInsight(student)}
-                      className="text-blue-600 text-[10px] font-black uppercase tracking-widest hover:underline"
-                    >
-                      Analyze Performance
-                    </button>
-                  )}
-                </AnimatePresence>
+                {aiInsights[student.id] ? (
+                  <p className="text-xs text-slate-600 leading-relaxed pt-1 border-t border-slate-200">
+                    {aiInsights[student.id]}
+                  </p>
+                ) : (
+                  <button
+                    onClick={() => generateInsight(student)}
+                    disabled={analyzingId === student.id}
+                    className="text-xs font-semibold text-[#1B4FD8] hover:underline flex items-center gap-1.5"
+                  >
+                    {analyzingId === student.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Brain className="w-3 h-3" />}
+                    <span>Analyze Performance</span>
+                  </button>
+                )}
               </div>
-            ))}
+            )) : (
+              <p className="py-8 text-center text-sm text-slate-400">No scores recorded for this term yet.</p>
+            )}
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <motion.div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl font-bold text-slate-900 uppercase tracking-tight italic">Student Distribution</h2>
-            <div className="p-2 bg-blue-50 rounded-lg"><BarChart3 className="w-5 h-5 text-blue-600" /></div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white p-6 rounded-xl border border-slate-200">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-base font-bold text-[#1E293B]">Student Distribution</h2>
+            <BarChart3 className="w-4 h-4 text-slate-400" />
           </div>
           <div className="h-[250px] w-full">
             <ResponsiveContainer>
               <BarChart data={classData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 10 }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
                 <Tooltip />
-                <Bar dataKey="students" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={30} />
+                <Bar dataKey="students" fill="#1B4FD8" radius={[6, 6, 0, 0]} barSize={32} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </motion.div>
+        </div>
 
-        <motion.div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-xl font-bold text-slate-900 uppercase tracking-tight italic">Overall Performance</h2>
-            <div className="p-2 bg-purple-50 rounded-lg"><PieChartIcon className="w-5 h-5 text-purple-600" /></div>
+        <div className="bg-white p-6 rounded-xl border border-slate-200">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-base font-bold text-[#1E293B]">Grade Distribution</h2>
+            <PieChartIcon className="w-4 h-4 text-slate-400" />
           </div>
           <div className="h-[250px] w-full">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={performanceData} cx="50%" cy="50%" innerRadius={40} outerRadius={80} dataKey="count" nameKey="range">
-                  {performanceData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
-                </Pie>
-                <Legend />
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            {performanceData.length > 0 ? (
+              <ResponsiveContainer>
+                <PieChart>
+                  <Pie data={performanceData} cx="50%" cy="50%" innerRadius={48} outerRadius={84} dataKey="count" nameKey="range">
+                    {performanceData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.fill} />)}
+                  </Pie>
+                  <Legend />
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-400">
+                No scores recorded yet.
+              </div>
+            )}
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

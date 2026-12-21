@@ -191,9 +191,9 @@ export default function IDCards() {
         format: [54, 86] // CR80 Standard ID Card Size
       });
 
-      const headerColor = settings?.id_card_header_color || '#2563eb';
-      const accentColor = settings?.id_card_accent_color || '#3b82f6';
-      const textColor = settings?.id_card_primary_text_color || '#0f172a';
+      const headerColor = settings?.id_card_header_color || '#1B4FD8';
+      const accentColor = settings?.id_card_accent_color || '#22C55E';
+      const textColor = settings?.id_card_primary_text_color || '#1E293B';
       const fontStyle = settings?.id_card_font_style || 'helvetica';
 
       // Background
@@ -220,7 +220,7 @@ export default function IDCards() {
       // School Name
       doc.setTextColor(255, 255, 255);
       doc.setFont(fontStyle, 'bold');
-      const schoolName = (settings?.school_name || 'SCHOOL NAME').toUpperCase();
+      const schoolName = (settings?.school_name || 'BRIGHT FUTURE COLLEGE').toUpperCase();
       doc.setFontSize(schoolName.length > 20 ? 7 : 9);
       doc.text(schoolName, 30, 8, { align: 'center', maxWidth: 40 });
 
@@ -293,7 +293,6 @@ export default function IDCards() {
   async function generateBulkIDCards() {
     if (students.length === 0) return;
     toast.info('Generating bulk ID cards, please wait...');
-    // In a real app we might combine them into one PDF, but here we just loop or limit
     const limit = 10;
     const toGen = students.slice(0, limit);
     for (const student of toGen) {
@@ -304,25 +303,23 @@ export default function IDCards() {
     }
   }
 
-  const filteredStudents = students.filter(s => 
+  const filteredStudents = students.filter(s =>
     `${s.first_name} ${s.last_name} ${s.admission_number}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <CreditCard className="w-6 h-6 text-blue-600" /> Student ID Cards
-          </h1>
-          <p className="text-slate-500">Generate professional identity cards with unique QR codes.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Student ID Cards</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Generate printable CR80 student ID cards and verify QR codes.</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button
             onClick={() => setShowScanner(true)}
-            className="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 shadow-lg shadow-emerald-200 transition-all active:scale-95"
+            className="flex items-center gap-2 px-4 py-2 bg-[#16A34A] text-white text-sm font-semibold rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0"
           >
             <Maximize className="w-4 h-4" />
             Validate ID Card
@@ -330,7 +327,7 @@ export default function IDCards() {
           <button
             onClick={generateBulkIDCards}
             disabled={students.length === 0}
-            className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 bg-[#1B4FD8] text-white text-sm font-semibold rounded-lg hover:bg-[#1846C2] transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             <Printer className="w-4 h-4" />
             Bulk Generate (Max 10)
@@ -338,80 +335,72 @@ export default function IDCards() {
         </div>
       </header>
 
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="w-full md:w-64">
-          <div className="relative">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select
-              value={selectedClass}
-              onChange={(e) => setSelectedClass(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm appearance-none cursor-pointer"
-            >
-              <option value="all">All Classes</option>
-              {classes.map(c => (
-                <option key={c.id} value={c.id}>{c.class_name}</option>
-              ))}
-            </select>
-          </div>
+      <div className="flex flex-col md:flex-row gap-3">
+        <div className="w-full md:w-64 relative">
+          <Filter className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <select
+            value={selectedClass}
+            onChange={(e) => setSelectedClass(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-medium text-[#1E293B] outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
+          >
+            <option value="all">All Classes</option>
+            {classes.map(c => (
+              <option key={c.id} value={c.id}>{c.class_name}</option>
+            ))}
+          </select>
         </div>
         <div className="flex-1 relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
             type="text"
             placeholder="Search students by name or admission number..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-[#1E293B] outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
           />
         </div>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+        <div className="bg-white rounded-xl border border-slate-200 flex items-center justify-center p-14">
+          <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
+        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {filteredStudents.map(student => (
-            <div key={student.id} className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all group overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-bl-full -mr-12 -mt-12 transition-transform group-hover:scale-110"></div>
-              
-              <div className="relative z-10 flex flex-col items-center">
-                <div className="w-20 h-20 bg-slate-50 border-2 border-slate-100 rounded-2xl flex items-center justify-center text-slate-300 font-bold mb-4 shadow-inner overflow-hidden">
-                  <Users className="w-8 h-8 opacity-20" />
-                </div>
-                
-                <h3 className="font-bold text-slate-900 text-center uppercase tracking-tight line-clamp-1">
-                  {student.first_name} {student.last_name}
-                </h3>
-                <p className="text-[10px] font-black text-blue-600 uppercase tracking-widest mt-1">
-                  {student.class?.class_name || 'No Class'}
-                </p>
-                <div className="w-12 h-1 bg-blue-100 rounded-full my-4"></div>
-                
-                <div className="flex items-center gap-4 w-full pt-2">
-                  <div className="flex-1">
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Admission No.</p>
-                    <p className="text-sm font-mono font-bold text-slate-700">{student.admission_number}</p>
+            <div key={student.id} className="bg-white p-5 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors flex flex-col justify-between">
+              <div>
+                <div className="flex items-start justify-between gap-3 mb-4">
+                  <div className="w-12 h-12 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-slate-500 text-sm font-bold shrink-0">
+                    {student.first_name[0]}{student.last_name[0]}
                   </div>
-                  <div className="p-2 bg-slate-50 rounded-lg group-hover:bg-blue-50 transition-colors">
-                    <QrCode className="w-5 h-5 text-slate-400 group-hover:text-blue-600" />
+                  <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-500">
+                    <QrCode className="w-4 h-4" />
                   </div>
                 </div>
 
-                <button
-                  onClick={() => generateIDCard(student)}
-                  disabled={generating === student.id}
-                  className="w-full mt-6 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-black transition-all active:scale-95 flex items-center justify-center gap-2"
-                >
-                  {generating === student.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
-                  Download Card
-                </button>
+                <h3 className="text-base font-bold text-[#1E293B] truncate">
+                  {student.first_name} {student.last_name}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                  {student.class?.class_name || 'Unassigned'} · <span className="font-mono">{student.admission_number}</span>
+                </p>
               </div>
+
+              <button
+                onClick={() => generateIDCard(student)}
+                disabled={generating === student.id}
+                className="w-full mt-5 py-2 bg-[#1E293B] text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {generating === student.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                Download PDF Card
+              </button>
             </div>
           ))}
           {filteredStudents.length === 0 && (
-            <div className="col-span-full py-12 text-center bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
-              <Users className="w-12 h-12 text-slate-300 mx-auto mb-4 opacity-50" />
-              <p className="text-slate-500 font-medium italic">No students found matching your criteria.</p>
+            <div className="col-span-full py-12 text-center bg-white rounded-xl border border-slate-200">
+              <Users className="w-10 h-10 text-slate-300 mx-auto mb-3" />
+              <p className="text-sm text-slate-500">No students found matching your criteria.</p>
             </div>
           )}
         </div>
@@ -419,78 +408,80 @@ export default function IDCards() {
 
       {/* Scanner Modal */}
       {showScanner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/80 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden relative border border-white/20">
-            <button 
-              onClick={() => {
-                setShowScanner(false);
-                setScannedResult(null);
-              }}
-              className="absolute top-4 right-4 z-10 p-2 bg-white/10 hover:bg-white/20 rounded-full text-slate-900 transition-colors"
-            >
-              <X className="w-6 h-6" />
-            </button>
-            
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <QrCode className="w-5 h-5 text-[#16A34A]" />
+                <h2 className="text-base font-bold text-[#1E293B]">Validate ID Card</h2>
+              </div>
+              <button
+                onClick={() => {
+                  setShowScanner(false);
+                  setScannedResult(null);
+                }}
+                className="p-1.5 text-slate-400 hover:text-[#1E293B] hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
             <div className="p-6">
-              <h2 className="text-xl font-bold text-slate-900 mb-2 flex items-center gap-2">
-                <QrCode className="w-5 h-5 text-emerald-600" />
-                Validate ID Card
-              </h2>
-              <p className="text-sm text-slate-500 mb-6">Point your camera at the ID card QR code.</p>
+              <p className="text-sm text-slate-500 mb-4">Point your camera at the student ID card QR code.</p>
 
               {scannedResult ? (
-                <div className="space-y-6 animate-in fade-in zoom-in duration-300">
+                <div className="space-y-4">
                   {scannedResult.error ? (
-                    <div className="p-6 bg-rose-50 rounded-2xl flex flex-col items-center text-center border border-rose-100">
-                      <AlertCircle className="w-12 h-12 text-rose-500 mb-4" />
-                      <h3 className="font-bold text-rose-900">Verification Failed</h3>
-                      <p className="text-sm text-rose-600 mt-1">{scannedResult.message}</p>
+                    <div className="p-5 bg-rose-50 rounded-xl flex flex-col items-center text-center border border-rose-200">
+                      <AlertCircle className="w-10 h-10 text-rose-600 mb-3" />
+                      <h3 className="text-base font-bold text-rose-900">Verification Failed</h3>
+                      <p className="text-sm text-rose-700 mt-1">{scannedResult.message}</p>
                     </div>
                   ) : (
-                    <div className="p-6 bg-emerald-50 rounded-2xl border border-emerald-100">
-                      <div className="flex flex-col items-center text-center mb-6">
-                        <CheckCircle className="w-12 h-12 text-emerald-500 mb-4" />
-                        <h3 className="font-bold text-emerald-900">Identity Verified</h3>
-                        <div className="mt-2 px-3 py-1 bg-emerald-500 text-white text-[10px] font-bold rounded-full uppercase tracking-widest">
+                    <div className="p-5 bg-emerald-50 rounded-xl border border-emerald-200">
+                      <div className="flex flex-col items-center text-center mb-4">
+                        <CheckCircle className="w-10 h-10 text-[#16A34A] mb-2" />
+                        <h3 className="text-base font-bold text-emerald-950">Identity Verified</h3>
+                        <span className="mt-1.5 px-2.5 py-0.5 bg-[#16A34A] text-white text-xs font-semibold rounded-md">
                           Active Student
-                        </div>
+                        </span>
                       </div>
-                      
-                      <div className="space-y-3">
-                        <div className="flex justify-between items-center py-2 border-b border-emerald-100/50 text-sm">
-                          <span className="text-emerald-700/60 font-medium tracking-tight">FULL NAME</span>
-                          <span className="font-bold text-emerald-900">{scannedResult.first_name} {scannedResult.last_name}</span>
+
+                      <div className="space-y-2.5 text-sm">
+                        <div className="flex justify-between items-center py-2 border-b border-emerald-200/70">
+                          <span className="text-emerald-800 text-xs font-medium">Full Name</span>
+                          <span className="font-semibold text-emerald-950">{scannedResult.first_name} {scannedResult.last_name}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2 border-b border-emerald-100/50 text-sm">
-                          <span className="text-emerald-700/60 font-medium tracking-tight">ADMISSION NO.</span>
-                          <span className="font-mono font-bold text-emerald-900">{scannedResult.admission_number}</span>
+                        <div className="flex justify-between items-center py-2 border-b border-emerald-200/70">
+                          <span className="text-emerald-800 text-xs font-medium">Admission No.</span>
+                          <span className="font-mono font-semibold text-emerald-950 tabular-nums">{scannedResult.admission_number}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2 text-sm">
-                          <span className="text-emerald-700/60 font-medium tracking-tight">CLASS LEVEL</span>
-                          <span className="font-bold text-emerald-900">{scannedResult.class?.class_name || 'N/A'}</span>
+                        <div className="flex justify-between items-center py-2">
+                          <span className="text-emerald-800 text-xs font-medium">Class Level</span>
+                          <span className="font-semibold text-emerald-950">{scannedResult.class?.class_name || 'N/A'}</span>
                         </div>
                       </div>
                     </div>
                   )}
-                  
+
                   <button
                     onClick={() => {
                       setScannedResult(null);
                       if (scannerRef.current) scannerRef.current.resume();
                     }}
-                    className="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-black transition-all shadow-lg active:scale-95"
+                    className="w-full py-2.5 bg-[#1E293B] text-white rounded-lg text-sm font-semibold hover:bg-slate-800 transition-colors"
                   >
                     Scan Another Card
                   </button>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-2xl bg-slate-100 relative aspect-square">
+                <div className="overflow-hidden rounded-xl bg-slate-100 relative aspect-square border border-slate-200">
                   <div id="reader" className="w-full h-full"></div>
                   {isValidating && (
-                    <div className="absolute inset-0 bg-white/80 backdrop-blur-sm flex items-center justify-center z-10">
+                    <div className="absolute inset-0 bg-white/85 backdrop-blur-sm flex items-center justify-center z-10">
                       <div className="flex flex-col items-center gap-2">
-                        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-                        <p className="text-sm font-bold text-slate-600 tracking-tight">Verifying with Database...</p>
+                        <Loader2 className="w-7 h-7 text-[#1B4FD8] animate-spin" />
+                        <p className="text-sm font-semibold text-[#1E293B]">Verifying with Database...</p>
                       </div>
                     </div>
                   )}

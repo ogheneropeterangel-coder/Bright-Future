@@ -255,97 +255,97 @@ export default function DebtManagement() {
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Debt Management</h1>
-          <p className="text-slate-500 font-medium tracking-tight text-sm md:text-base">Monitor and track outstanding student balances across terms.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Debt Management</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Monitor and track outstanding student balances across terms.</p>
         </div>
         <button
           onClick={exportToExcel}
-          className="flex items-center justify-center gap-2 px-6 py-2.5 bg-brand-purple text-white rounded-xl font-bold hover:bg-purple-700 shadow-lg shadow-purple-100 transition-all active:scale-95"
+          className="flex items-center justify-center gap-2 px-4 py-2 bg-[#1B4FD8] text-white rounded-lg text-sm font-semibold hover:bg-[#1846C2] transition-colors whitespace-nowrap shrink-0"
         >
           <Download className="w-4 h-4" />
           Export Debtors (Excel)
         </button>
       </header>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-6 bg-slate-900 rounded-3xl text-white flex items-center gap-4 shadow-xl shadow-slate-200 transition-transform hover:scale-[1.02]">
-                  <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
-                    <Users className="w-5 h-5 text-slate-300" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-50">Debtors</p>
-                    <p className="text-2xl font-black">{totals.debtorsCount}</p>
-                  </div>
-                </div>
-                <div className="p-6 bg-amber-500 rounded-3xl text-white flex items-center gap-4 shadow-xl shadow-amber-100 transition-transform hover:scale-[1.02]">
-                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-                    <TrendingUp className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-70">Partial</p>
-                    <p className="text-2xl font-black">{totals.partialDebtorsCount}</p>
-                  </div>
-                </div>
-                <div className="p-6 bg-rose-600 rounded-3xl text-white flex items-center gap-4 shadow-xl shadow-rose-100 transition-transform hover:scale-[1.02]">
-                  <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-60">Total Debt</p>
-                    <p className="text-2xl font-black text-white">₦{totals.total.toLocaleString()}</p>
-                  </div>
-                </div>
-                <div className="p-6 bg-blue-600 rounded-3xl text-white flex items-center gap-4 shadow-xl shadow-blue-100 transition-transform hover:scale-[1.02]">
-                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
-                    <CheckCircle2 className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black uppercase tracking-[0.2em] opacity-70">Compliance</p>
-                    <p className="text-2xl font-black">{totals.complianceRating}%</p>
-                  </div>
-                </div>
-              </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center text-[#1E293B] shrink-0">
+            <Users className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Debtors</p>
+            <p className="text-2xl font-bold text-[#1E293B] mt-0.5">{totals.debtorsCount}</p>
+          </div>
+        </div>
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="w-10 h-10 bg-amber-50 rounded-lg flex items-center justify-center text-amber-700 shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Partial Payers</p>
+            <p className="text-2xl font-bold text-[#1E293B] mt-0.5">{totals.partialDebtorsCount}</p>
+          </div>
+        </div>
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="w-10 h-10 bg-rose-50 rounded-lg flex items-center justify-center text-rose-700 shrink-0">
+            <AlertTriangle className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Total Debt</p>
+            <p className="text-2xl font-bold text-rose-700 mt-0.5">₦{totals.total.toLocaleString()}</p>
+          </div>
+        </div>
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex items-center gap-4">
+          <div className="w-10 h-10 bg-[#1B4FD8]/10 rounded-lg flex items-center justify-center text-[#1B4FD8] shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Compliance Rate</p>
+            <p className="text-2xl font-bold text-[#1E293B] mt-0.5">{totals.complianceRating}%</p>
+          </div>
+        </div>
+      </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-6 bg-purple-50 border border-purple-100 rounded-3xl flex items-center gap-4">
-                  <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-brand-purple shadow-sm border border-purple-100">
-                    <TrendingUp className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-brand-purple/80 font-bold tracking-widest uppercase">Term Debt</p>
-                    <p className="text-2xl font-black text-brand-purple">₦{totals.currentDebt.toLocaleString()}</p>
-                  </div>
-                </div>
-                <div className="p-6 bg-amber-50 border border-amber-100 rounded-3xl flex items-center gap-4">
-                  <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-amber-600 shadow-sm border border-amber-100">
-                    <History className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <p className="text-sm text-amber-600/80 font-bold tracking-widest uppercase">Carried Over</p>
-                    <p className="text-2xl font-black text-amber-900">₦{totals.carriedOver.toLocaleString()}</p>
-                  </div>
-                </div>
-              </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+        <div className="p-5 bg-white border border-slate-200 rounded-xl flex items-center gap-4">
+          <div className="w-11 h-11 bg-[#1B4FD8]/10 rounded-lg flex items-center justify-center text-[#1B4FD8] shrink-0">
+            <TrendingUp className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Current Term Debt</p>
+            <p className="text-xl font-bold text-[#1E293B] mt-0.5">₦{totals.currentDebt.toLocaleString()}</p>
+          </div>
+        </div>
+        <div className="p-5 bg-white border border-slate-200 rounded-xl flex items-center gap-4">
+          <div className="w-11 h-11 bg-amber-50 rounded-lg flex items-center justify-center text-amber-700 shrink-0">
+            <History className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-slate-500">Carried Over Balance</p>
+            <p className="text-xl font-bold text-[#1E293B] mt-0.5">₦{totals.carriedOver.toLocaleString()}</p>
+          </div>
+        </div>
+      </div>
 
-      <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm flex flex-col md:flex-row gap-4">
+      <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3">
         <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search debtor name or ID..."
+            placeholder="Search debtor by name or admission number..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-11 pr-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-brand-purple outline-none transition-all font-medium"
+            className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-sm text-[#1E293B]"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <select
             value={selectedClass}
             onChange={(e) => setSelectedClass(e.target.value)}
-            className="px-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-brand-purple outline-none font-bold text-sm"
+            className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-medium text-sm text-[#1E293B]"
           >
             <option value="all">All Classes</option>
             {classes.map(cls => (
@@ -355,16 +355,16 @@ export default function DebtManagement() {
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-brand-purple outline-none font-bold text-sm text-rose-600"
+            className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-medium text-sm text-[#1E293B]"
           >
-            <option value="all" className="text-slate-900">All Debtors</option>
-            <option value="Not Paid" className="text-rose-600">No Payment</option>
-            <option value="Partial" className="text-amber-600">Partial Payment</option>
+            <option value="all">All Debtors</option>
+            <option value="Not Paid">No Payment</option>
+            <option value="Partial">Partial Payment</option>
           </select>
           <select
             value={selectedTerm}
             onChange={(e) => setSelectedTerm(e.target.value)}
-            className="px-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-brand-purple outline-none font-bold text-sm"
+            className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-medium text-sm text-[#1E293B]"
           >
             <option value="1st">1st Term</option>
             <option value="2nd">2nd Term</option>
@@ -373,7 +373,7 @@ export default function DebtManagement() {
           <select
             value={selectedSession}
             onChange={(e) => setSelectedSession(e.target.value)}
-            className="px-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-brand-purple outline-none font-bold text-sm"
+            className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-medium text-sm text-[#1E293B] tabular-nums"
           >
             {['2023/2024', '2024/2025', '2025/2026', '2026/2027'].map(s => (
               <option key={s} value={s}>{s} Session</option>
@@ -382,38 +382,38 @@ export default function DebtManagement() {
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="bg-slate-50 text-slate-500 text-[10px] font-black uppercase tracking-widest">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 text-xs font-semibold">
               <tr>
-                <th className="px-6 py-4">Student</th>
-                <th className="px-6 py-4 text-center">Payment Status</th>
-                <th className="px-6 py-4 text-center">Term Summary</th>
-                <th className="px-6 py-4 text-center">Carried Over</th>
-                <th className="px-6 py-4 text-right">Total Balance</th>
+                <th className="px-6 py-3.5">Student</th>
+                <th className="px-6 py-3.5 text-center">Payment Status</th>
+                <th className="px-6 py-3.5 text-center">Term Summary</th>
+                <th className="px-6 py-3.5 text-center">Carried Over</th>
+                <th className="px-6 py-3.5 text-right">Total Balance</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                [1,2,3].map(i => (
+                [1, 2, 3].map(i => (
                   <tr key={i} className="animate-pulse">
-                    <td colSpan={5} className="px-6 py-8"><div className="h-4 bg-slate-100 rounded w-full"></div></td>
+                    <td colSpan={5} className="px-6 py-5"><div className="h-4 bg-slate-100 rounded w-full"></div></td>
                   </tr>
                 ))
               ) : processedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-6 py-20 text-center">
+                  <td colSpan={5} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center gap-2">
-                      <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center text-slate-300">
-                        <TrendingDown className="w-8 h-8" />
+                      <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400">
+                        <TrendingDown className="w-6 h-6" />
                       </div>
-                      <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">No debtors found matching criteria</p>
+                      <p className="text-slate-500 font-medium text-sm">No debtors found matching your criteria</p>
                     </div>
                   </td>
                 </tr>
               ) : processedStudents.map((student) => {
-                const currentRecord = student.fee_records?.find((f: any) => 
+                const currentRecord = student.fee_records?.find((f: any) =>
                   f.term === selectedTerm && f.session === selectedSession
                 );
                 const standard = feeStandards.find(s => s.class_id === student.class_id);
@@ -422,73 +422,67 @@ export default function DebtManagement() {
                 const currentBalance = expected - paid;
 
                 const carriedOver = student.fee_records?.filter((f: any) => f.term !== selectedTerm || f.session !== selectedSession)
-                                               .reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
-                
+                  .reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
+
                 const totalBalance = currentBalance + carriedOver;
-                
+
                 const isPaid = expected > 0 && paid >= expected;
                 const isPartial = paid > 0 && paid < expected;
-                const isNotPaid = paid === 0;
 
                 return (
-                  <tr 
-                    key={student.id} 
-                    className="hover:bg-slate-50 transition-colors"
+                  <tr
+                    key={student.id}
+                    className="hover:bg-slate-50/70 transition-colors"
                   >
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${isPaid ? 'bg-emerald-100 text-emerald-600' : isPartial ? 'bg-amber-100 text-amber-600' : 'bg-rose-100 text-rose-600'}`}>
-                          {student.first_name[0]}
+                        <div className={`w-9 h-9 rounded-lg flex items-center justify-center font-semibold text-xs shrink-0 ${
+                          isPaid ? 'bg-emerald-50 text-[#16A34A]' : isPartial ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'
+                        }`}>
+                          {student.first_name[0]}{student.last_name[0]}
                         </div>
                         <div>
-                          <div className="flex items-center gap-2">
-                             <p className="font-bold text-slate-900 tracking-tight">{student.first_name} {student.last_name}</p>
-                             {totalBalance > 0 && (
-                               <span className="px-1.5 py-0.5 bg-rose-100 text-rose-600 text-[8px] font-black rounded uppercase">
-                                 ₦{totalBalance.toLocaleString()} Due
-                               </span>
-                             )}
-                          </div>
-                          <p className="text-[10px] text-slate-500 font-mono font-bold tracking-tight uppercase">{student.class?.class_name} • {student.admission_number}</p>
+                          <p className="text-sm font-semibold text-[#1E293B]">{student.first_name} {student.last_name}</p>
+                          <p className="text-xs text-slate-500 tabular-nums">
+                            {student.class?.class_name || 'Unassigned'} · <span className="font-mono">{student.admission_number}</span>
+                          </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex flex-col items-center gap-1">
-                        <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                          isPaid ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 
-                          isPartial ? 'bg-amber-50 text-amber-600 border-amber-100' : 
-                          'bg-rose-50 text-rose-600 border-rose-100'
+                    <td className="px-6 py-3.5 text-center tabular-nums">
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-md ${
+                          isPaid ? 'bg-emerald-50 text-[#16A34A]' :
+                          isPartial ? 'bg-amber-50 text-amber-700' :
+                          'bg-rose-50 text-rose-700'
                         }`}>
                           {isPaid ? 'Fully Paid' : isPartial ? 'Partial' : 'Not Paid'}
                         </span>
-                        <p className="text-[10px] font-black text-emerald-600">₦{paid.toLocaleString()} Paid</p>
+                        <p className="text-xs font-medium text-[#16A34A]">₦{paid.toLocaleString()} paid</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex flex-col items-center">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tight">Expected: ₦{expected.toLocaleString()}</p>
-                        <p className="text-xs font-black text-rose-500">₦{(expected - paid).toLocaleString()} Due</p>
-                      </div>
+                    <td className="px-6 py-3.5 text-center tabular-nums">
+                      <p className="text-xs text-slate-500">Expected: ₦{expected.toLocaleString()}</p>
+                      <p className="text-xs font-semibold text-rose-600">₦{(expected - paid).toLocaleString()} due</p>
                     </td>
-                    <td className="px-6 py-4 text-center">
-                       <span className={`text-[10px] font-black uppercase tracking-tight py-1 px-3 rounded-xl border ${
-                         carriedOver > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400 border-slate-100'
-                       }`}>
-                         ₦{carriedOver.toLocaleString()}
-                       </span>
+                    <td className="px-6 py-3.5 text-center tabular-nums">
+                      <span className={`text-xs font-semibold py-1 px-2.5 rounded-md ${
+                        carriedOver > 0 ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'
+                      }`}>
+                        ₦{carriedOver.toLocaleString()}
+                      </span>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td className="px-6 py-3.5 text-right tabular-nums">
                       <div className="flex flex-col items-end">
-                        <p className="text-lg font-black text-rose-600 tracking-tight leading-none">₦{totalBalance.toLocaleString()}</p>
-                        <button 
+                        <p className="text-base font-bold text-rose-700">₦{totalBalance.toLocaleString()}</p>
+                        <button
                           onClick={() => {
                             setSelectedStudent(student);
                             setIsModalOpen(true);
                           }}
-                          className="text-[9px] font-black uppercase tracking-[0.1em] text-brand-purple hover:underline mt-1"
+                          className="text-xs font-semibold text-[#1B4FD8] hover:underline mt-0.5"
                         >
-                          Breakdown
+                          View Breakdown
                         </button>
                       </div>
                     </td>
@@ -509,53 +503,52 @@ export default function DebtManagement() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsModalOpen(false)}
-              className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+              className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative bg-white w-full max-w-3xl rounded-[2.5rem] shadow-2xl overflow-hidden"
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="relative bg-white w-full max-w-3xl rounded-2xl shadow-xl border border-slate-200 overflow-hidden"
             >
-              <div className="p-8 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
-                <div className="flex items-center gap-4">
-                  <div className="p-3 bg-rose-600 rounded-2xl shadow-lg shadow-rose-100">
-                    <AlertCircle className="w-6 h-6 text-white" />
+              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 bg-rose-600 rounded-lg flex items-center justify-center text-white">
+                    <AlertCircle className="w-4 h-4" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Debt Breakdown</h2>
-                    <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">{selectedStudent?.first_name} {selectedStudent?.last_name}</p>
+                    <h2 className="text-base font-bold text-[#1E293B]">Debt Breakdown</h2>
+                    <p className="text-xs text-slate-500">{selectedStudent?.first_name} {selectedStudent?.last_name}</p>
                   </div>
                 </div>
-                <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-slate-200 rounded-full transition-all">
-                  <X className="w-6 h-6 text-slate-400" />
+                <button onClick={() => setIsModalOpen(false)} className="p-1.5 text-slate-400 hover:text-[#1E293B] hover:bg-slate-200 rounded-lg transition-colors">
+                  <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="p-8 max-h-[70vh] overflow-y-auto">
-                <div className="space-y-8">
+              <div className="p-6 max-h-[68vh] overflow-y-auto">
+                <div className="space-y-6">
                   {/* Term Summaries */}
                   <div>
-                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Term Summaries</h3>
-                    <div className="space-y-4">
+                    <h3 className="text-xs font-semibold text-slate-500 mb-3">Term Summaries</h3>
+                    <div className="space-y-2.5 tabular-nums">
                       {selectedStudent?.fee_records?.sort((a: any, b: any) => b.session.localeCompare(a.session)).map((record: any) => (
-                        <div key={record.id} className={`p-6 rounded-3xl border border-slate-100 flex items-center justify-between ${Number(record.balance) > 0 ? 'bg-rose-50/50' : 'bg-emerald-50/30'}`}>
+                        <div
+                          key={record.id}
+                          className={`p-4 rounded-xl border flex items-center justify-between ${
+                            Number(record.balance) > 0 ? 'bg-rose-50/50 border-rose-200' : 'bg-emerald-50/40 border-emerald-200'
+                          }`}
+                        >
                           <div>
-                            <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-1">{record.session} • {record.term}</p>
-                            <div className="flex items-center gap-4">
-                               <div>
-                                  <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase">Target</p>
-                                  <p className="font-bold text-slate-600 text-sm">₦{Number(record.total_amount).toLocaleString()}</p>
-                               </div>
-                               <div>
-                                  <p className="text-[10px] font-bold text-slate-400 tracking-widest uppercase">Paid</p>
-                                  <p className="font-bold text-emerald-600 text-sm">₦{Number(record.amount_paid).toLocaleString()}</p>
-                               </div>
+                            <p className="text-xs font-semibold text-[#1E293B] mb-1">{record.session} · {record.term} Term</p>
+                            <div className="flex items-center gap-4 text-xs">
+                              <span className="text-slate-600">Target: <span className="font-semibold text-[#1E293B]">₦{Number(record.total_amount).toLocaleString()}</span></span>
+                              <span className="text-slate-600">Paid: <span className="font-semibold text-[#16A34A]">₦{Number(record.amount_paid).toLocaleString()}</span></span>
                             </div>
                           </div>
                           <div className="text-right">
-                            <p className="text-[10px] font-black text-slate-400 tracking-widest uppercase mb-1">Balance</p>
-                            <p className={`text-xl font-black tracking-tight ${Number(record.balance) > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                            <p className="text-xs text-slate-500">Balance</p>
+                            <p className={`text-lg font-bold ${Number(record.balance) > 0 ? 'text-rose-700' : 'text-[#16A34A]'}`}>
                               ₦{Number(record.balance).toLocaleString()}
                             </p>
                           </div>
@@ -566,54 +559,54 @@ export default function DebtManagement() {
 
                   {/* Transaction History */}
                   <div>
-                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Payment Timeline</h3>
+                    <h3 className="text-xs font-semibold text-slate-500 mb-3">Payment Timeline</h3>
                     {loadingTransactions ? (
                       <div className="flex justify-center py-8">
-                        <Loader2 className="w-8 h-8 text-slate-200 animate-spin" />
+                        <Loader2 className="w-7 h-7 text-[#1B4FD8] animate-spin" />
                       </div>
                     ) : feeTransactions.length > 0 ? (
-                      <div className="space-y-3">
+                      <div className="space-y-2 tabular-nums">
                         {feeTransactions.map((tx) => (
-                          <div key={tx.id} className="p-4 bg-white border border-slate-100 rounded-2xl flex items-center justify-between hover:bg-slate-50 transition-colors">
-                            <div className="flex items-center gap-4">
-                              <div className="p-2 bg-purple-50 rounded-xl text-brand-purple">
+                          <div key={tx.id} className="p-3.5 bg-white border border-slate-200 rounded-xl flex items-center justify-between hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 bg-[#1B4FD8]/10 rounded-lg text-[#1B4FD8]">
                                 <Receipt className="w-4 h-4" />
                               </div>
                               <div>
-                                <p className="font-bold text-slate-900 text-sm">₦{Number(tx.amount).toLocaleString()}</p>
-                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tight">
-                                  {new Date(tx.transaction_date).toLocaleDateString()} • {tx.payment_method}
+                                <p className="font-semibold text-[#1E293B] text-sm">₦{Number(tx.amount).toLocaleString()}</p>
+                                <p className="text-xs text-slate-500">
+                                  {new Date(tx.transaction_date).toLocaleDateString()} · {tx.payment_method}
                                 </p>
                               </div>
                             </div>
-                            <div className="text-right">
-                              <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest">ID: {tx.receipt_number}</p>
+                            <div className="text-right text-xs text-slate-500">
+                              <p className="font-mono">REC: {tx.receipt_number}</p>
                               {tx.cashier && (
-                                <p className="text-[9px] font-bold text-slate-400 uppercase">by {tx.cashier.name}</p>
+                                <p>by {tx.cashier.name}</p>
                               )}
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-10 bg-slate-50 rounded-3xl border border-dashed border-slate-200">
-                        <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">No individual payments found</p>
+                      <div className="text-center py-8 bg-slate-50 rounded-xl border border-slate-200">
+                        <p className="text-xs text-slate-500 font-medium">No individual payments found</p>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="p-8 bg-slate-50/50 border-t border-slate-50 flex items-center justify-between">
+              <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between tabular-nums">
                 <div>
-                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Cumulative Debt</p>
-                   <p className="text-2xl font-black text-rose-600 tracking-tight">
-                     ₦{(selectedStudent?.fee_records?.reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0).toLocaleString()}
-                   </p>
+                  <p className="text-xs font-medium text-slate-500">Total Cumulative Debt</p>
+                  <p className="text-xl font-bold text-rose-700">
+                    ₦{(selectedStudent?.fee_records?.reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0).toLocaleString()}
+                  </p>
                 </div>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="px-8 py-3 bg-brand-purple text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-purple-700 transition-all shadow-xl shadow-purple-100"
+                  className="px-5 py-2 bg-[#1B4FD8] text-white rounded-lg text-sm font-semibold hover:bg-[#1846C2] transition-colors"
                 >
                   Close
                 </button>

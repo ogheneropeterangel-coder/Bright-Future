@@ -81,7 +81,10 @@ export default function TeacherAttendance() {
         .order('last_name');
 
       if (studentError) throw studentError;
-      setStudents(studentsData || []);
+      const activeStudents = (studentsData || []).filter(
+        (s: Student) => !s.status || s.status === 'Active'
+      );
+      setStudents(activeStudents);
 
       // Fetch existing attendance for this date
       const { data: attendanceRecords, error: attendError } = await supabase
@@ -95,7 +98,7 @@ export default function TeacherAttendance() {
       const dataMap: Record<number, { status: 'Present' | 'Absent', remark: string }> = {};
       
       // Initialize with default Present
-      (studentsData || []).forEach(s => {
+      activeStudents.forEach(s => {
         dataMap[s.id] = { status: 'Present', remark: '' };
       });
 
@@ -167,32 +170,36 @@ export default function TeacherAttendance() {
   );
 
   if (loading && classes.length === 0) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>;
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-6">
       <Toaster position="top-right" />
-      
+
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Daily Attendance</h1>
-          <p className="text-slate-500">Record and track student attendance for your classes.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Daily Attendance</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Record and save daily student attendance for your assigned classes.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-200">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <input 
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-lg border border-slate-200 focus-within:border-[#1B4FD8] focus-within:ring-2 focus-within:ring-[#1B4FD8]/15">
+            <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
               type="date"
               value={attendanceDate}
               onChange={(e) => setAttendanceDate(e.target.value)}
-              className="text-sm font-medium outline-none bg-transparent"
+              className="text-sm font-medium text-[#1E293B] outline-none bg-transparent tabular-nums"
             />
           </div>
           <button
             onClick={handleSave}
             disabled={saving || students.length === 0}
-            className="flex items-center gap-2 px-6 py-2 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-50 transition-all active:scale-95"
+            className="flex items-center gap-2 px-5 py-2 bg-[#1B4FD8] text-white text-sm font-semibold rounded-lg hover:bg-[#1846C2] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             Save Attendance
@@ -201,45 +208,45 @@ export default function TeacherAttendance() {
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <aside className="lg:col-span-1 space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
-              <Filter className="w-4 h-4 text-blue-600" /> Select Class
+        <aside className="lg:col-span-1 space-y-4">
+          <div className="bg-white p-5 rounded-xl border border-slate-200">
+            <h3 className="text-sm font-semibold text-[#1E293B] mb-3 flex items-center gap-2">
+              <Filter className="w-4 h-4 text-[#1B4FD8]" /> Select Class
             </h3>
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {classes.map(cls => (
                 <button
                   key={cls.id}
                   onClick={() => setSelectedClass(cls.id.toString())}
-                  className={`w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all ${
+                  className={`w-full text-left px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     selectedClass === cls.id.toString()
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-100'
-                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      ? 'bg-[#1B4FD8] text-white'
+                      : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {cls.class_name}
                 </button>
               ))}
-              {classes.length === 0 && <p className="text-xs text-slate-400 italic">No classes assigned</p>}
+              {classes.length === 0 && <p className="text-xs text-slate-500">No classes assigned</p>}
             </div>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
-            <h3 className="text-sm font-bold text-slate-900 mb-4">Quick Actions</h3>
+          <div className="bg-white p-5 rounded-xl border border-slate-200">
+            <h3 className="text-sm font-semibold text-[#1E293B] mb-3">Quick Actions</h3>
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => markAll('Present')}
-                className="flex flex-col items-center gap-2 p-3 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-100 transition-colors"
+                className="flex flex-col items-center gap-1.5 p-3 bg-emerald-50 text-[#16A34A] rounded-lg hover:bg-emerald-100 transition-colors border border-emerald-200/60"
               >
-                <CheckCircle2 className="w-5 h-5" />
-                <span className="text-[10px] font-bold uppercase">All Present</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span className="text-xs font-semibold whitespace-nowrap">All Present</span>
               </button>
               <button
                 onClick={() => markAll('Absent')}
-                className="flex flex-col items-center gap-2 p-3 bg-rose-50 text-rose-600 rounded-xl hover:bg-rose-100 transition-colors"
+                className="flex flex-col items-center gap-1.5 p-3 bg-rose-50 text-rose-700 rounded-lg hover:bg-rose-100 transition-colors border border-rose-200/60"
               >
-                <XCircle className="w-5 h-5" />
-                <span className="text-[10px] font-bold uppercase">All Absent</span>
+                <XCircle className="w-4 h-4" />
+                <span className="text-xs font-semibold whitespace-nowrap">All Absent</span>
               </button>
             </div>
           </div>
@@ -247,79 +254,83 @@ export default function TeacherAttendance() {
 
         <div className="lg:col-span-3 space-y-4">
           <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               type="text"
               placeholder="Search students by name or admission number..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm transition-all"
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-[#1E293B] outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
             />
           </div>
 
           {loading ? (
-            <div className="flex items-center justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-blue-600" /></div>
+            <div className="bg-white rounded-xl border border-slate-200 flex items-center justify-center p-14">
+              <Loader2 className="w-7 h-7 animate-spin text-[#1B4FD8]" />
+            </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full text-left">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-100">
-                      <th className="text-left px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Student</th>
-                      <th className="text-center px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Status</th>
-                      <th className="text-left px-6 py-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Reason for Absence / Remarks</th>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
+                      <th className="px-6 py-3.5">Student</th>
+                      <th className="text-center px-6 py-3.5">Status</th>
+                      <th className="px-6 py-3.5">Reason for Absence / Remarks</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-50">
+                  <tbody className="divide-y divide-slate-100">
                     {filteredStudents.map(student => (
-                      <tr key={student.id} className="hover:bg-slate-50/50 transition-colors">
-                        <td className="px-6 py-4">
+                      <tr key={student.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-6 py-3.5">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 font-bold">
-                              {student.first_name[0]}
+                            <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 text-xs font-semibold shrink-0">
+                              {student.first_name[0]}{student.last_name[0]}
                             </div>
                             <div>
-                              <p className="font-bold text-slate-900">{student.first_name} {student.last_name}</p>
-                              <p className="text-xs text-slate-400 font-mono">{student.admission_number}</p>
+                              <p className="text-sm font-semibold text-[#1E293B]">{student.first_name} {student.last_name}</p>
+                              <p className="text-xs text-slate-500 font-mono tabular-nums">{student.admission_number}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-3.5">
                           <div className="flex items-center justify-center gap-2">
                             <button
                               onClick={() => handleStatusChange(student.id, 'Present')}
-                              className={`p-2 rounded-lg transition-all ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                                 attendanceData[student.id]?.status === 'Present'
-                                  ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-200'
-                                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                                  ? 'bg-[#16A34A] text-white'
+                                  : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                               }`}
                               title="Mark Present"
                             >
-                              <CheckCircle2 className="w-5 h-5" />
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Present
                             </button>
                             <button
                               onClick={() => handleStatusChange(student.id, 'Absent')}
-                              className={`p-2 rounded-lg transition-all ${
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                                 attendanceData[student.id]?.status === 'Absent'
-                                  ? 'bg-rose-500 text-white shadow-lg shadow-rose-200'
-                                  : 'bg-slate-100 text-slate-400 hover:bg-slate-200'
+                                  ? 'bg-rose-600 text-white'
+                                  : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                               }`}
                               title="Mark Absent"
                             >
-                              <XCircle className="w-5 h-5" />
+                              <XCircle className="w-3.5 h-3.5" />
+                              Absent
                             </button>
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-3.5">
                           <input
                             type="text"
-                            placeholder={attendanceData[student.id]?.status === 'Absent' ? "Reason for absence..." : "Enter remarks..."}
+                            placeholder={attendanceData[student.id]?.status === 'Absent' ? 'Reason for absence...' : 'Enter remarks...'}
                             value={attendanceData[student.id]?.remark || ''}
                             onChange={(e) => handleRemarkChange(student.id, e.target.value)}
-                            className={`w-full px-4 py-2 text-sm border rounded-xl outline-none focus:ring-2 transition-all ${
+                            className={`w-full px-3 py-2 text-sm border rounded-lg outline-none transition-colors ${
                               attendanceData[student.id]?.status === 'Absent'
-                                ? 'border-rose-100 bg-rose-50 focus:ring-rose-200'
-                                : 'border-slate-100 bg-slate-50 focus:ring-blue-200'
+                                ? 'border-rose-200 bg-rose-50/60 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15'
+                                : 'border-slate-200 bg-slate-50 focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15'
                             }`}
                           />
                         </td>
@@ -327,7 +338,7 @@ export default function TeacherAttendance() {
                     ))}
                     {filteredStudents.length === 0 && (
                       <tr>
-                        <td colSpan={3} className="px-6 py-12 text-center text-slate-400 italic">
+                        <td colSpan={3} className="px-6 py-12 text-center text-sm text-slate-500">
                           No students found in this class.
                         </td>
                       </tr>

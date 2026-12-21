@@ -60,6 +60,7 @@ export default function Students() {
     parent_name: '',
     parent_contact: '',
     address: '',
+    status: 'Active' as 'Active' | 'Graduated' | 'Withdrawn'
   });
 
   useEffect(() => {
@@ -182,6 +183,7 @@ export default function Students() {
         parent_name: '',
         parent_contact: '',
         address: '',
+        status: 'Active',
       });
       fetchData();
     } catch (error: any) {
@@ -203,6 +205,7 @@ export default function Students() {
       parent_name: student.parent_name || '',
       parent_contact: student.parent_contact || '',
       address: student.address || '',
+      status: student.status || 'Active',
     });
     setIsModalOpen(true);
   };
@@ -387,7 +390,8 @@ export default function Students() {
   const filteredStudents = students.filter(s => {
     const matchesSearch = `${s.first_name} ${s.last_name} ${s.admission_number}`.toLowerCase().includes(search.toLowerCase());
     const matchesClass = selectedClass === 'all' || s.class_id?.toString() === selectedClass;
-    return matchesSearch && matchesClass;
+    const isNotGraduated = s.status !== 'Graduated';
+    return matchesSearch && matchesClass && isNotGraduated;
   });
 
   const totalPages = Math.ceil(filteredStudents.length / itemsPerPage);
@@ -397,21 +401,21 @@ export default function Students() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       <Toaster position="top-right" />
       
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Students Management</h1>
-          <p className="text-slate-500">Manage student records and admissions.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Students Management</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Manage active student records, class assignments, and admissions.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {canManage && selectedStudents.length > 0 && (
             <button 
               onClick={handleBulkDelete}
-              className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 border border-red-100 rounded-xl hover:bg-red-100 transition-colors"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-700 border border-rose-200 rounded-lg hover:bg-rose-100 transition-colors text-xs font-semibold"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-3.5 h-3.5" />
               Delete Selected ({selectedStudents.length})
             </button>
           )}
@@ -419,17 +423,17 @@ export default function Students() {
             <>
               <button 
                 onClick={() => setIsBulkModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-xs font-semibold"
               >
-                <Upload className="w-4 h-4" />
+                <Upload className="w-3.5 h-3.5" />
                 Bulk Upload
               </button>
               <button 
                 onClick={handleExport}
-                className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 transition-colors"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-xs font-semibold"
               >
-                <Download className="w-4 h-4" />
-                Bulk Export
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
               </button>
               <button 
                 onClick={() => {
@@ -444,10 +448,11 @@ export default function Students() {
                     parent_name: '',
                     parent_contact: '',
                     address: '',
+                    status: 'Active',
                   });
                   setIsModalOpen(true);
                 }}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-colors font-bold"
+                className="flex items-center gap-1.5 px-4 py-2 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] transition-colors text-xs font-semibold"
               >
                 <Plus className="w-4 h-4" />
                 Add Student
@@ -457,10 +462,10 @@ export default function Students() {
         </div>
       </header>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row items-center gap-4">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex flex-col md:flex-row items-center gap-3.5 bg-slate-50/70">
+          <div className="relative flex-1 w-full max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
               placeholder="Search by name or admission number..."
@@ -469,17 +474,17 @@ export default function Students() {
                 setSearch(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+              className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none transition-all"
             />
           </div>
-          <div className="w-full md:w-48">
+          <div className="w-full md:w-52">
             <select
               value={selectedClass}
               onChange={(e) => {
                 setSelectedClass(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none transition-all"
             >
               <option value="all">All Classes</option>
               {classes.map((c) => (
@@ -492,76 +497,85 @@ export default function Students() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 text-slate-500 text-sm uppercase tracking-wider">
+          <table className="w-full text-left tabular-nums">
+            <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
               <tr>
                 {canManage && (
-                  <th className="px-6 py-4 font-semibold">
+                  <th className="px-6 py-3.5 font-semibold w-12">
                     <button onClick={toggleSelectAll} className="p-1 hover:bg-slate-200 rounded transition-colors">
                       {selectedStudents.length === filteredStudents.length && filteredStudents.length > 0 ? (
-                        <CheckSquare className="w-4 h-4 text-blue-600" />
+                        <CheckSquare className="w-4 h-4 text-[#1B4FD8]" />
                       ) : (
-                        <Square className="w-4 h-4" />
+                        <Square className="w-4 h-4 text-slate-400" />
                       )}
                     </button>
                   </th>
                 )}
-                <th className="px-6 py-4 font-semibold">Admission No</th>
-                <th className="px-6 py-4 font-semibold">Name</th>
-                <th className="px-6 py-4 font-semibold">Class</th>
-                <th className="px-6 py-4 font-semibold">Gender</th>
-                <th className="px-6 py-4 font-semibold">Parent Contact</th>
-                {canManage && <th className="px-6 py-4 font-semibold text-right">Actions</th>}
+                <th className="px-6 py-3.5 font-semibold">Admission No</th>
+                <th className="px-6 py-3.5 font-semibold">Student Name</th>
+                <th className="px-6 py-3.5 font-semibold">Class</th>
+                <th className="px-6 py-3.5 font-semibold">Gender</th>
+                <th className="px-6 py-3.5 font-semibold">Status</th>
+                <th className="px-6 py-3.5 font-semibold">Parent Contact</th>
+                {canManage && <th className="px-6 py-3.5 font-semibold text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 [1,2,3,4,5].map(i => (
-                  <tr key={i} className="animate-pulse">
-                    <td colSpan={7} className="px-6 py-4"><div className="h-6 bg-slate-100 rounded w-full"></div></td>
+                  <tr key={i}>
+                    <td colSpan={canManage ? 8 : 6} className="px-6 py-4"><div className="h-5 bg-slate-100 rounded-md w-full"></div></td>
                   </tr>
                 ))
               ) : paginatedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-500">No students found.</td>
+                  <td colSpan={canManage ? 8 : 6} className="px-6 py-12 text-center text-sm text-slate-500">No students found matching your filter.</td>
                 </tr>
               ) : (
                 paginatedStudents.map((student) => (
-                  <tr key={student.id} className={`hover:bg-slate-50 transition-colors ${selectedStudents.includes(student.id) ? 'bg-blue-50/50' : ''}`}>
+                  <tr key={student.id} className={`hover:bg-slate-50/70 transition-colors ${selectedStudents.includes(student.id) ? 'bg-blue-50/40' : ''}`}>
                     {canManage && (
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-3.5">
                         <button onClick={() => toggleSelectStudent(student.id)} className="p-1 hover:bg-slate-200 rounded transition-colors">
                           {selectedStudents.includes(student.id) ? (
-                            <CheckSquare className="w-4 h-4 text-blue-600" />
+                            <CheckSquare className="w-4 h-4 text-[#1B4FD8]" />
                           ) : (
                             <Square className="w-4 h-4 text-slate-300" />
                           )}
                         </button>
                       </td>
                     )}
-                    <td className="px-6 py-4 font-mono text-sm text-blue-600 font-semibold">{student.admission_number}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-3.5 font-mono text-xs text-[#1B4FD8] font-semibold">{student.admission_number}</td>
+                    <td className="px-6 py-3.5">
                       <button 
                         onClick={() => handleViewDetail(student)}
                         className="text-left group"
                       >
-                        <div className="font-medium text-slate-900 group-hover:text-blue-600 transition-colors">{student.first_name} {student.last_name}</div>
-                        <div className="text-xs text-slate-500">{student.middle_name}</div>
+                        <div className="font-semibold text-sm text-[#1E293B] group-hover:text-[#1B4FD8] transition-colors">{student.first_name} {student.last_name}</div>
+                        {student.middle_name && <div className="text-xs text-slate-500">{student.middle_name}</div>}
                       </button>
                     </td>
-                    <td className="px-6 py-4">
-                      <span className="px-2 py-1 bg-blue-50 text-blue-700 rounded-md text-xs font-medium">
-                        {student.class?.class_name || 'Unassigned'}
+                    <td className="px-6 py-3.5 text-sm text-slate-700 font-medium">
+                      {student.class?.class_name || 'Unassigned'}
+                    </td>
+                    <td className="px-6 py-3.5 text-sm text-slate-600">{student.gender}</td>
+                    <td className="px-6 py-3.5">
+                      <span className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                        student.status === 'Withdrawn' 
+                          ? 'bg-rose-50 text-rose-700 border-rose-200' 
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      }`}>
+                        {student.status || 'Active'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-slate-600">{student.gender}</td>
-                    <td className="px-6 py-4 text-slate-600">{student.parent_contact}</td>
+                    <td className="px-6 py-3.5 text-xs font-mono text-slate-600">{student.parent_contact || '—'}</td>
                     {canManage && (
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="px-6 py-3.5 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button 
                             onClick={() => handleEdit(student)}
-                            className="p-2 text-slate-400 hover:text-blue-600 transition-colors"
+                            className="p-1.5 text-slate-400 hover:text-[#1B4FD8] hover:bg-blue-50 rounded-lg transition-colors"
+                            title="Edit Student"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
@@ -570,7 +584,8 @@ export default function Students() {
                               setStudentToDelete(student.id);
                               setIsDeleteModalOpen(true);
                             }}
-                            className="p-2 text-slate-400 hover:text-red-600 transition-colors"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Delete Student"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -585,15 +600,15 @@ export default function Students() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <p className="text-sm text-slate-500">
-            Showing <span className="font-bold text-slate-900">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-bold text-slate-900">{Math.min(currentPage * itemsPerPage, filteredStudents.length)}</span> of <span className="font-bold text-slate-900">{filteredStudents.length}</span> students
+        <div className="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 tabular-nums">
+          <p className="text-xs text-slate-500">
+            Showing <span className="font-semibold text-[#1E293B]">{filteredStudents.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-semibold text-[#1E293B]">{Math.min(currentPage * itemsPerPage, filteredStudents.length)}</span> of <span className="font-semibold text-[#1E293B]">{filteredStudents.length}</span> students
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button 
               disabled={currentPage === 1}
               onClick={() => setCurrentPage(prev => prev - 1)}
-              className="p-2 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
+              className="p-1.5 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -602,8 +617,8 @@ export default function Students() {
                 <button
                   key={i}
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`w-8 h-8 rounded-lg text-sm font-bold transition-all ${
-                    currentPage === i + 1 ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-white text-slate-600'
+                  className={`w-7 h-7 rounded-lg text-xs font-semibold transition-colors ${
+                    currentPage === i + 1 ? 'bg-[#1B4FD8] text-white' : 'hover:bg-white text-slate-600'
                   }`}
                 >
                   {i + 1}
@@ -611,9 +626,9 @@ export default function Students() {
               ))}
             </div>
             <button 
-              disabled={currentPage === totalPages}
+              disabled={currentPage === totalPages || totalPages === 0}
               onClick={() => setCurrentPage(prev => prev + 1)}
-              className="p-2 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
+              className="p-1.5 border border-slate-200 rounded-lg hover:bg-white disabled:opacity-50 transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -624,85 +639,85 @@ export default function Students() {
       {/* Student Detail Modal */}
       {isDetailModalOpen && selectedStudentForDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-xl font-bold text-slate-900">Student Profile</h2>
-              <button onClick={() => setIsDetailModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-600"><X className="w-6 h-6" /></button>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl overflow-hidden max-h-[90vh] flex flex-col border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h2 className="text-lg font-bold text-[#1E293B]">Student Profile</h2>
+              <button onClick={() => setIsDetailModalOpen(false)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60"><X className="w-5 h-5" /></button>
             </div>
-            <div className="p-6 overflow-y-auto">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="p-6 overflow-y-auto tabular-nums">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Personal Info */}
-                <div className="space-y-6">
+                <div className="space-y-5">
                   <div>
-                    <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">Personal Information</h3>
-                    <div className="space-y-4">
+                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Personal Information</h3>
+                    <div className="space-y-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 shrink-0">
-                          <User className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center text-[#1B4FD8] shrink-0">
+                          <User className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Full Name</p>
-                          <p className="text-slate-900 font-bold">{selectedStudentForDetail.first_name} {selectedStudentForDetail.middle_name} {selectedStudentForDetail.last_name}</p>
+                          <p className="text-xs text-slate-500">Full Name</p>
+                          <p className="text-sm text-[#1E293B] font-semibold">{selectedStudentForDetail.first_name} {selectedStudentForDetail.middle_name} {selectedStudentForDetail.last_name}</p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center text-purple-600 shrink-0">
-                          <CheckSquare className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-700 shrink-0">
+                          <CheckSquare className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Admission Number</p>
-                          <p className="text-slate-900 font-mono font-bold">{selectedStudentForDetail.admission_number}</p>
+                          <p className="text-xs text-slate-500">Admission Number</p>
+                          <p className="text-sm text-[#1E293B] font-mono font-semibold">{selectedStudentForDetail.admission_number}</p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600 shrink-0">
-                          <School className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-emerald-50 rounded-lg flex items-center justify-center text-[#16A34A] shrink-0">
+                          <School className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Class</p>
-                          <p className="text-slate-900 font-bold">{selectedStudentForDetail.class?.class_name || 'Unassigned'}</p>
+                          <p className="text-xs text-slate-500">Class</p>
+                          <p className="text-sm text-[#1E293B] font-semibold">{selectedStudentForDetail.class?.class_name || 'Unassigned'}</p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-pink-50 rounded-xl flex items-center justify-center text-pink-600 shrink-0">
-                          <Square className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 shrink-0">
+                          <Square className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Gender</p>
-                          <p className="text-slate-900 font-bold">{selectedStudentForDetail.gender}</p>
+                          <p className="text-xs text-slate-500">Gender</p>
+                          <p className="text-sm text-[#1E293B] font-semibold">{selectedStudentForDetail.gender}</p>
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <div>
-                    <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">Contact Information</h3>
-                    <div className="space-y-4">
+                    <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Contact Information</h3>
+                    <div className="space-y-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center text-orange-600 shrink-0">
-                          <UserRound className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center text-amber-600 shrink-0">
+                          <UserRound className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Parent/Guardian Name</p>
-                          <p className="text-slate-900 font-bold">{selectedStudentForDetail.parent_name || 'N/A'}</p>
+                          <p className="text-xs text-slate-500">Parent/Guardian Name</p>
+                          <p className="text-sm text-[#1E293B] font-semibold">{selectedStudentForDetail.parent_name || 'N/A'}</p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600 shrink-0">
-                          <ClipboardList className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-blue-50 rounded-lg flex items-center justify-center text-[#1B4FD8] shrink-0">
+                          <ClipboardList className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Parent Contact</p>
-                          <p className="text-slate-900 font-bold">{selectedStudentForDetail.parent_contact || 'N/A'}</p>
+                          <p className="text-xs text-slate-500">Parent Contact</p>
+                          <p className="text-sm text-[#1E293B] font-mono font-semibold">{selectedStudentForDetail.parent_contact || 'N/A'}</p>
                         </div>
                       </div>
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-600 shrink-0">
-                          <Edit2 className="w-5 h-5" />
+                        <div className="w-9 h-9 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 shrink-0">
+                          <Edit2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="text-xs text-slate-500 font-medium">Address</p>
-                          <p className="text-slate-900 font-bold text-sm">{selectedStudentForDetail.address || 'N/A'}</p>
+                          <p className="text-xs text-slate-500">Address</p>
+                          <p className="text-sm text-[#1E293B] font-medium">{selectedStudentForDetail.address || 'N/A'}</p>
                         </div>
                       </div>
                     </div>
@@ -711,52 +726,63 @@ export default function Students() {
 
                 {/* Academic Results */}
                 <div className="flex flex-col">
-                  <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">Academic Performance</h3>
-                  <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-100 p-4 overflow-y-auto max-h-[400px]">
+                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Academic Performance</h3>
+                  <div className="flex-1 bg-slate-50 rounded-xl border border-slate-200 p-4 overflow-y-auto max-h-[400px]">
                     {loadingResults ? (
-                      <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-2">
-                        <Loader2 className="w-6 h-6 animate-spin" />
+                      <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-2 py-8">
+                        <Loader2 className="w-5 h-5 animate-spin text-[#1B4FD8]" />
                         <p className="text-xs font-medium">Loading results...</p>
                       </div>
                     ) : studentResults.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center h-full text-slate-400 italic py-12">
-                        <BookOpen className="w-8 h-8 mb-2 opacity-20" />
-                        <p className="text-sm">No results recorded yet.</p>
+                      <div className="flex flex-col items-center justify-center h-full text-slate-400 py-12">
+                        <BookOpen className="w-7 h-7 mb-2 opacity-30" />
+                        <p className="text-xs">No results recorded yet.</p>
                       </div>
                     ) : (
-                      <div className="space-y-3">
-                        {studentResults.map((result) => (
-                          <div key={result.id} className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-start mb-2">
-                              <div>
-                                <p className="text-sm font-bold text-slate-900">{result.subject?.subject_name}</p>
-                                <p className="text-[10px] text-slate-400 font-black uppercase">{result.term} Term - {result.session}</p>
+                      <div className="space-y-2.5">
+                        {studentResults.map((result) => {
+                          const computedTotal =
+                            Number(result.assgnt1_score || 0) +
+                            Number(result.assgnt2_score || 0) +
+                            Number(result.ca1_score || 0) +
+                            Number(result.ca2_score || 0) +
+                            Number(result.exam_score || 0);
+                          const displayTotal = computedTotal || result.total_score || 0;
+                          return (
+                            <div key={result.id} className="bg-white p-3 rounded-lg border border-slate-200">
+                              <div className="flex justify-between items-start mb-2">
+                                <div>
+                                  <p className="text-sm font-semibold text-[#1E293B]">{result.subject?.subject_name}</p>
+                                  <p className="text-[11px] text-slate-500">{result.term} Term · {result.session}</p>
+                                </div>
+                                <div className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                                  displayTotal >= 70 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                  displayTotal >= 50 ? 'bg-blue-50 text-[#1B4FD8] border-blue-200' :
+                                  'bg-amber-50 text-amber-700 border-amber-200'
+                                }`}>
+                                  {displayTotal}%
+                                </div>
                               </div>
-                              <div className={`px-2 py-1 rounded-lg text-xs font-black ${
-                                result.total_score >= 70 ? 'bg-emerald-100 text-emerald-700' :
-                                result.total_score >= 50 ? 'bg-blue-100 text-blue-700' :
-                                'bg-orange-100 text-orange-700'
-                              }`}>
-                                {result.total_score}%
+                              <div className="grid grid-cols-5 gap-1.5 text-[11px] font-medium text-slate-600">
+                                <div className="bg-slate-50 p-1 rounded text-center">A1: {result.assgnt1_score || 0}</div>
+                                <div className="bg-slate-50 p-1 rounded text-center">A2: {result.assgnt2_score || 0}</div>
+                                <div className="bg-slate-50 p-1 rounded text-center">T1: {result.ca1_score}</div>
+                                <div className="bg-slate-50 p-1 rounded text-center">T2: {result.ca2_score}</div>
+                                <div className="bg-slate-50 p-1 rounded text-center">EX: {result.exam_score}</div>
                               </div>
                             </div>
-                            <div className="grid grid-cols-3 gap-2 text-[10px] font-bold text-slate-500">
-                              <div className="bg-slate-50 p-1 rounded text-center">CA1: {result.ca1_score}</div>
-                              <div className="bg-slate-50 p-1 rounded text-center">CA2: {result.ca2_score}</div>
-                              <div className="bg-slate-50 p-1 rounded text-center">EXAM: {result.exam_score}</div>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 </div>
               </div>
             </div>
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-end">
               <button
                 onClick={() => setIsDetailModalOpen(false)}
-                className="px-6 py-2 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition-colors"
+                className="px-5 py-2 bg-[#1E293B] text-white rounded-lg text-xs font-semibold hover:bg-slate-800 transition-colors"
               >
                 Close Profile
               </button>
@@ -768,58 +794,58 @@ export default function Students() {
       {/* Add/Edit Student Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-xl font-bold text-slate-900">{editingStudent ? 'Edit Student' : 'Add New Student'}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-600"><X className="w-6 h-6" /></button>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl overflow-hidden border border-slate-200 max-h-[90vh] flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h2 className="text-lg font-bold text-[#1E293B]">{editingStudent ? 'Edit Student' : 'Add New Student'}</h2>
+              <button onClick={() => setIsModalOpen(false)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form onSubmit={handleSubmit} className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Admission Number</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Admission Number</label>
                 <input
                   required
                   type="text"
                   value={formData.admission_number}
                   onChange={(e) => setFormData({...formData, admission_number: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-mono"
                   placeholder="e.g. ADM/2024/001"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">First Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">First Name</label>
                 <input
                   required
                   type="text"
                   value={formData.first_name}
                   onChange={(e) => setFormData({...formData, first_name: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Last Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Last Name</label>
                 <input
                   required
                   type="text"
                   value={formData.last_name}
                   onChange={(e) => setFormData({...formData, last_name: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Middle Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Middle Name</label>
                 <input
                   type="text"
                   value={formData.middle_name}
                   onChange={(e) => setFormData({...formData, middle_name: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Gender</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Gender</label>
                 <select
                   value={formData.gender}
                   onChange={(e) => setFormData({...formData, gender: e.target.value as any})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 >
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -827,43 +853,54 @@ export default function Students() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Class</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                <select
+                  value={formData.status}
+                  onChange={(e) => setFormData({...formData, status: e.target.value as any})}
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Withdrawn">Withdrawn</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Class</label>
                 <select
                   value={formData.class_id}
                   onChange={(e) => setFormData({...formData, class_id: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 >
                   <option value="">Select Class</option>
                   {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Parent Name</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Parent Name</label>
                 <input
                   type="text"
                   value={formData.parent_name}
                   onChange={(e) => setFormData({...formData, parent_name: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Parent Contact</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Parent Contact</label>
                 <input
                   type="text"
                   value={formData.parent_contact}
                   onChange={(e) => setFormData({...formData, parent_contact: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1">Address</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Address</label>
                 <textarea
                   value={formData.address}
                   onChange={(e) => setFormData({...formData, address: e.target.value})}
-                  className="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none h-24"
+                  className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none h-20"
                 ></textarea>
               </div>
-              <div className="md:col-span-2 flex justify-between items-center mt-4">
+              <div className="md:col-span-2 flex justify-between items-center pt-2 border-t border-slate-100">
                 {editingStudent && canManage && (
                   <button
                     type="button"
@@ -871,26 +908,26 @@ export default function Students() {
                       setStudentToDelete(editingStudent.id);
                       setIsDeleteModalOpen(true);
                     }}
-                    className="px-4 py-2 text-red-600 hover:bg-red-50 rounded-xl transition-colors flex items-center gap-2 text-sm font-bold"
+                    className="px-3.5 py-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-semibold"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" />
                     Delete Student
                   </button>
                 )}
-                <div className="flex gap-3 ml-auto">
+                <div className="flex gap-2.5 ml-auto">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-6 py-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors"
+                    className="px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors text-xs font-semibold"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 disabled:opacity-70 flex items-center gap-2 font-bold"
+                    className="px-5 py-2 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] disabled:opacity-70 flex items-center gap-1.5 text-xs font-semibold"
                   >
-                    {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     {editingStudent ? 'Update Student' : 'Save Student'}
                   </button>
                 </div>
@@ -903,27 +940,27 @@ export default function Students() {
       {/* Bulk Upload Modal */}
       {isBulkModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-xl font-bold text-slate-900">Bulk Upload Students</h2>
-              <button onClick={() => setIsBulkModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-600"><X className="w-6 h-6" /></button>
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <h2 className="text-lg font-bold text-[#1E293B]">Bulk Upload Students</h2>
+              <button onClick={() => setIsBulkModalOpen(false)} className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60"><X className="w-5 h-5" /></button>
             </div>
-            <div className="p-8 text-center">
-              <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                <FileSpreadsheet className="w-8 h-8 text-blue-600" />
+            <div className="p-7 text-center">
+              <div className="w-12 h-12 bg-blue-50 border border-blue-100 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <FileSpreadsheet className="w-6 h-6 text-[#1B4FD8]" />
               </div>
-              <h3 className="text-lg font-semibold text-slate-900 mb-2">Upload CSV File</h3>
-              <p className="text-sm text-slate-500 mb-6">
-                Your CSV should have headers: first_name, last_name, middle_name, gender, parent_name, parent_contact, address.
+              <h3 className="text-base font-semibold text-[#1E293B] mb-1.5">Upload CSV File</h3>
+              <p className="text-xs text-slate-500 mb-5 leading-relaxed">
+                Include columns: first_name, last_name, middle_name, gender, parent_name, parent_contact, address.
               </p>
               
               <div className="flex flex-col gap-3">
                 <button
                   onClick={downloadTemplate}
-                  className="flex items-center justify-center gap-2 text-sm text-blue-600 font-bold hover:underline mb-2"
+                  className="flex items-center justify-center gap-1.5 text-xs text-[#1B4FD8] font-semibold hover:underline mb-1"
                 >
-                  <Download className="w-4 h-4" />
-                  Download Template
+                  <Download className="w-3.5 h-3.5" />
+                  Download CSV Template
                 </button>
                 
                 <input
@@ -936,16 +973,16 @@ export default function Students() {
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isSubmitting}
-                  className="w-full py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 flex items-center justify-center gap-2 disabled:opacity-70"
+                  className="w-full py-2.5 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] flex items-center justify-center gap-2 text-sm font-semibold disabled:opacity-70"
                 >
-                  {isSubmitting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+                  {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                   Select CSV File
                 </button>
               </div>
               
               <button
                 onClick={() => setIsBulkModalOpen(false)}
-                className="mt-4 text-sm text-slate-500 hover:text-slate-700"
+                className="mt-4 text-xs font-medium text-slate-500 hover:text-slate-700"
               >
                 Cancel
               </button>
@@ -953,34 +990,35 @@ export default function Students() {
           </div>
         </div>
       )}
+
       {/* Delete Confirmation Modal */}
       {isDeleteModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200">
             <div className="p-6 text-center">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Trash2 className="w-8 h-8 text-red-600" />
+              <div className="w-12 h-12 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 className="w-6 h-6 text-rose-600" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">Delete Student?</h3>
-              <p className="text-slate-500 mb-6">
-                This action will permanently delete this student. This cannot be undone. Are you absolutely sure you want to proceed?
+              <h3 className="text-lg font-bold text-[#1E293B] mb-1.5">Delete Student?</h3>
+              <p className="text-sm text-slate-500 mb-6">
+                This permanently deletes this student record. This action cannot be undone.
               </p>
-              <div className="flex gap-3">
+              <div className="flex gap-2.5">
                 <button
                   onClick={() => {
                     setIsDeleteModalOpen(false);
                     setStudentToDelete(null);
                   }}
-                  className="flex-1 px-6 py-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors font-bold"
+                  className="flex-1 px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={() => studentToDelete && deleteStudent(studentToDelete)}
                   disabled={isSubmitting}
-                  className="flex-1 px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 shadow-lg shadow-red-200 disabled:opacity-70 flex items-center justify-center gap-2 font-bold"
+                  className="flex-1 px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 disabled:opacity-70 flex items-center justify-center gap-1.5 text-xs font-semibold"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Delete
                 </button>
               </div>
@@ -988,31 +1026,32 @@ export default function Students() {
           </div>
         </div>
       )}
-        {/* Bulk Delete Confirmation Modal */}
+
+      {/* Bulk Delete Confirmation Modal */}
       {isBulkDeleteModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden border border-slate-200">
             <div className="p-6 text-center">
-              <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Trash2 className="w-8 h-8 text-red-600" />
+              <div className="w-12 h-12 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <Trash2 className="w-6 h-6 text-rose-600" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 mb-2">Bulk Delete Students?</h3>
-              <p className="text-slate-500 mb-6">
-                You are about to permanently delete <span className="font-bold text-red-600">{selectedStudents.length}</span> students. This action is irreversible and will remove all their records.
+              <h3 className="text-lg font-bold text-[#1E293B] mb-1.5">Bulk Delete Students?</h3>
+              <p className="text-sm text-slate-500 mb-6">
+                You are about to permanently delete <span className="font-semibold text-rose-600">{selectedStudents.length}</span> students and their associated records.
               </p>
-              <div className="flex gap-3">
+              <div className="flex gap-2.5">
                 <button
                   onClick={() => setIsBulkDeleteModalOpen(false)}
-                  className="flex-1 px-6 py-2 text-slate-600 hover:bg-slate-50 rounded-xl transition-colors font-bold"
+                  className="flex-1 px-4 py-2 border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg transition-colors text-xs font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={confirmBulkDelete}
                   disabled={isSubmitting}
-                  className="flex-1 px-6 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 shadow-lg shadow-red-200 disabled:opacity-70 flex items-center justify-center gap-2 font-bold"
+                  className="flex-1 px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 disabled:opacity-70 flex items-center justify-center gap-1.5 text-xs font-semibold"
                 >
-                  {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Confirm Delete
                 </button>
               </div>

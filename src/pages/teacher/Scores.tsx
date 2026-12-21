@@ -8,12 +8,11 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Brain,
-  GraduationCap,
   Activity,
   Heart,
-  CalendarDays,
-  MessageSquare
+  MessageSquare,
+  RefreshCw,
+  FileCheck2
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 
@@ -35,7 +34,7 @@ export default function Scores() {
     subject_id: '',
   });
 
-  const [scores, setScores] = useState<{[key: number]: { ca1: number, ca2: number, exam: number, exists?: boolean }}>({});
+  const [scores, setScores] = useState<{[key: number]: { assgnt1: number, assgnt2: number, ca1: number, ca2: number, exam: number, teacher_comment: string, teacher_sign: string, exists?: boolean }}>({});
   const [psychomotor, setPsychomotor] = useState<{[key: number]: any}>({});
 
   useEffect(() => {
@@ -253,23 +252,32 @@ export default function Scores() {
         studentsData?.forEach(s => {
           const existing = resultsData?.find(r => r.student_id === s.id);
           initialScores[s.id] = {
+            assgnt1: existing?.assgnt1_score || 0,
+            assgnt2: existing?.assgnt2_score || 0,
             ca1: existing?.ca1_score || 0,
             ca2: existing?.ca2_score || 0,
             exam: existing?.exam_score || 0,
+            teacher_comment: existing?.teacher_comment || '',
+            teacher_sign: existing?.teacher_sign || '',
             exists: !!existing,
           };
         });
         setScores(initialScores);
       } else {
         console.log('Scores: Fetching psychomotor skills for term:', settings?.current_term);
-        const { data: psychoData, error: psychoError } = await supabase
-          .from('psychomotor_skills')
-          .select('*')
-          .eq('class_id', filters.class_id)
-          .eq('term', settings?.current_term)
-          .eq('session', settings?.current_session);
+        const studentIds = studentsData?.map(s => s.id) || [];
+        let psychoData: any[] = [];
+        if (studentIds.length > 0) {
+          const { data, error: psychoError } = await supabase
+            .from('psychomotor_skills')
+            .select('*')
+            .in('student_id', studentIds)
+            .eq('term', settings?.current_term)
+            .eq('session', settings?.current_session);
 
-        if (psychoError) throw psychoError;
+          if (psychoError) throw psychoError;
+          psychoData = data || [];
+        }
         console.log('Scores: Psychomotor data fetched:', psychoData?.length);
 
         const initialPsycho: any = {};
@@ -282,9 +290,13 @@ export default function Scores() {
             session: settings?.current_session,
             handwriting: 0, fluency: 0, games: 0, sports: 0, gymnastics: 0,
             handling_tools: 0, drawing_painting: 0, crafts: 0, musical_skills: 0,
-            punctuality: 0, neatness: 0, politeness: 0, honesty: 0,
-            relationship_with_others: 0, leadership: 0, emotional_stability: 0,
-            health: 0, self_control: 0, attentiveness: 0, perseverance: 0,
+            punctuality: 0, attendance_at_lesson: 0, reliability: 0,
+            neatness: 0, politeness: 0, honesty: 0,
+            relationship_with_others: 0, relationship_with_staff: 0, relationship_with_students: 0,
+            leadership: 0, emotional_stability: 0, health: 0, self_control: 0,
+            spirit_of_cooperation: 0, sense_of_responsibility: 0,
+            attentiveness: 0, initiative: 0, organization: 0, perseverance: 0,
+            respect: 0, industry: 0,
             days_present: 0, days_absent: 0, total_days: 0,
             teacher_remark: '', principal_remark: ''
           };
@@ -301,26 +313,97 @@ export default function Scores() {
     }
   }
 
+  const getAutoSubjectComment = (total: number) => {
+    if (total >= 75) return 'Excellent';
+    if (total >= 65) return 'V. Good';
+    if (total >= 55) return 'Good';
+    if (total >= 45) return 'Fair';
+    return 'Poor';
+  };
+
+  function applyQuickCommentsAndSign() {
+    const defaultInitials = profile?.name
+      ? profile.name.split(' ').filter(Boolean).map(n => n[0].toUpperCase()).join('.')
+      : '';
+    const updated = { ...scores };
+    students.forEach(s => {
+      const row = updated[s.id];
+      if (row) {
+        const total = (row.assgnt1 || 0) + (row.assgnt2 || 0) + (row.ca1 || 0) + (row.ca2 || 0) + (row.exam || 0);
+        updated[s.id] = {
+          ...row,
+          teacher_comment: row.teacher_comment || (total > 0 ? getAutoSubjectComment(total) : ''),
+          teacher_sign: row.teacher_sign || defaultInitials,
+        };
+      }
+    });
+    setScores(updated);
+    toast.success('Applied default comments & signature initials');
+  }
+
   async function handleSaveAcademic() {
     if (!settings) return;
     setIsSubmitting(true);
     try {
-      const resultsToUpsert = students.map(student => ({
-        student_id: student.id,
-        subject_id: parseInt(filters.subject_id),
-        class_id: parseInt(filters.class_id),
-        term: settings.current_term,
-        session: settings.current_session,
-        ca1_score: scores[student.id].ca1,
-        ca2_score: scores[student.id].ca2,
-        exam_score: scores[student.id].exam,
-      }));
+      let rowsToUpsert: any[] = students.map(student => {
+        const row = scores[student.id] || { assgnt1: 0, assgnt2: 0, ca1: 0, ca2: 0, exam: 0, teacher_comment: '', teacher_sign: '' };
+        const total = (row.assgnt1 || 0) + (row.assgnt2 || 0) + (row.ca1 || 0) + (row.ca2 || 0) + (row.exam || 0);
+        return {
+          student_id: student.id,
+          subject_id: parseInt(filters.subject_id),
+          class_id: parseInt(filters.class_id),
+          term: settings.current_term,
+          session: settings.current_session,
+          assgnt1_score: row.assgnt1 || 0,
+          assgnt2_score: row.assgnt2 || 0,
+          ca1_score: row.ca1 || 0,
+          ca2_score: row.ca2 || 0,
+          exam_score: row.exam || 0,
+          total_score: total,
+          teacher_comment: row.teacher_comment || '',
+          teacher_sign: row.teacher_sign || '',
+        };
+      });
 
-      const { error } = await supabase
-        .from('results')
-        .upsert(resultsToUpsert, { onConflict: 'student_id,subject_id,term,session' });
+      let success = false;
+      let lastError: any = null;
+      const missingColumns: string[] = [];
+      const optionalColumns = ['assgnt1_score', 'assgnt2_score', 'teacher_comment', 'teacher_sign'];
 
-      if (error) throw error;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const { error } = await supabase
+          .from('results')
+          .upsert(rowsToUpsert, { onConflict: 'student_id,subject_id,term,session' });
+
+        if (!error) {
+          success = true;
+          break;
+        }
+
+        const isColumnError = error.code === '42703' || error.message?.includes('column') || error.message?.includes('schema cache');
+        if (isColumnError) {
+          let extractedColumn: string | null = null;
+          for (const col of optionalColumns) {
+            if (error.message.includes(col)) {
+              extractedColumn = col;
+              break;
+            }
+          }
+          if (extractedColumn) {
+            rowsToUpsert = rowsToUpsert.map(r => {
+              const copy = { ...r };
+              delete copy[extractedColumn!];
+              return copy;
+            });
+            missingColumns.push(extractedColumn);
+            continue;
+          }
+        }
+        lastError = error;
+        break;
+      }
+
+      if (!success) throw lastError || new Error('Failed to save academic scores');
       
       // Update local state to show as "exists"
       const updatedScores = { ...scores };
@@ -331,7 +414,11 @@ export default function Scores() {
       });
       setScores(updatedScores);
       
-      toast.success('Academic scores saved');
+      if (missingColumns.length > 0) {
+        toast.warning(`Scores saved, but new columns (${missingColumns.join(', ')}) are missing in Supabase. Please run the updated supabase_schema.sql.`);
+      } else {
+        toast.success('Academic scores saved');
+      }
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -344,7 +431,7 @@ export default function Scores() {
     setIsSubmitting(true);
     try {
       console.log('Scores: Saving psychomotor skills. User role:', profile?.role);
-      const dataToUpsert = Object.values(psychomotor).map((p: any) => ({
+      let dataToUpsert: any[] = Object.values(psychomotor).map((p: any) => ({
         ...p,
         student_id: parseInt(String(p.student_id)),
         class_id: parseInt(String(filters.class_id)),
@@ -353,7 +440,6 @@ export default function Scores() {
         days_present: parseInt(String(p.days_present)) || 0,
         days_absent: parseInt(String(p.days_absent)) || 0,
         total_days: parseInt(String(p.total_days)) || 0,
-        // Ensure all rating fields are at least 0
         handwriting: parseInt(String(p.handwriting)) || 0,
         fluency: parseInt(String(p.fluency)) || 0,
         games: parseInt(String(p.games)) || 0,
@@ -364,30 +450,80 @@ export default function Scores() {
         crafts: parseInt(String(p.crafts)) || 0,
         musical_skills: parseInt(String(p.musical_skills)) || 0,
         punctuality: parseInt(String(p.punctuality)) || 0,
+        attendance_at_lesson: parseInt(String(p.attendance_at_lesson)) || 0,
+        reliability: parseInt(String(p.reliability)) || 0,
         neatness: parseInt(String(p.neatness)) || 0,
         politeness: parseInt(String(p.politeness)) || 0,
         honesty: parseInt(String(p.honesty)) || 0,
         relationship_with_others: parseInt(String(p.relationship_with_others)) || 0,
+        relationship_with_staff: parseInt(String(p.relationship_with_staff)) || 0,
+        relationship_with_students: parseInt(String(p.relationship_with_students)) || 0,
         leadership: parseInt(String(p.leadership)) || 0,
         emotional_stability: parseInt(String(p.emotional_stability)) || 0,
         health: parseInt(String(p.health)) || 0,
         self_control: parseInt(String(p.self_control)) || 0,
+        spirit_of_cooperation: parseInt(String(p.spirit_of_cooperation)) || 0,
+        sense_of_responsibility: parseInt(String(p.sense_of_responsibility)) || 0,
         attentiveness: parseInt(String(p.attentiveness)) || 0,
+        initiative: parseInt(String(p.initiative)) || 0,
+        organization: parseInt(String(p.organization)) || 0,
         perseverance: parseInt(String(p.perseverance)) || 0,
+        respect: parseInt(String(p.respect)) || 0,
+        industry: parseInt(String(p.industry)) || 0,
       }));
 
-      console.log('Scores: Upserting data:', dataToUpsert);
-      const { error, data } = await supabase
-        .from('psychomotor_skills')
-        .upsert(dataToUpsert, { onConflict: 'student_id,term,session' })
-        .select();
+      let success = false;
+      let lastError: any = null;
+      const missingColumns: string[] = [];
+      const optionalColumns = [
+        'class_id', 'attendance_at_lesson', 'reliability', 'relationship_with_staff',
+        'relationship_with_students', 'spirit_of_cooperation', 'sense_of_responsibility',
+        'initiative', 'organization', 'respect', 'industry'
+      ];
 
-      if (error) {
-        console.error('Scores: Upsert error detail:', error);
-        throw error;
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const { error } = await supabase
+          .from('psychomotor_skills')
+          .upsert(dataToUpsert, { onConflict: 'student_id,term,session' });
+
+        if (!error) {
+          success = true;
+          break;
+        }
+
+        const isColumnError = error.code === '42703' || error.message?.includes('column') || error.message?.includes('schema cache');
+        if (isColumnError) {
+          let extractedColumn: string | null = null;
+          for (const col of optionalColumns) {
+            if (error.message.includes(col)) {
+              extractedColumn = col;
+              break;
+            }
+          }
+          if (extractedColumn) {
+            dataToUpsert = dataToUpsert.map(r => {
+              const copy = { ...r };
+              delete copy[extractedColumn!];
+              return copy;
+            });
+            missingColumns.push(extractedColumn);
+            continue;
+          }
+        }
+        lastError = error;
+        break;
       }
-      console.log('Scores: Save response:', data);
-      toast.success('Psychomotor skills saved successfully');
+
+      if (!success) {
+        console.error('Scores: Upsert error detail:', lastError);
+        throw lastError;
+      }
+
+      if (missingColumns.length > 0) {
+        toast.warning(`Skills saved, but some new fields (${missingColumns.join(', ')}) are missing in Supabase. Please run the updated supabase_schema.sql.`);
+      } else {
+        toast.success('Psychomotor & Affective skills saved successfully');
+      }
     } catch (error: any) {
       console.error('Scores: Final error:', error);
       toast.error(error.message || 'Failed to save psychomotor skills');
@@ -403,7 +539,7 @@ export default function Scores() {
       // Fetch all results for this class, term, and session
       const { data: resultsData, error: resultsError } = await supabase
         .from('results')
-        .select('student_id, ca1_score, ca2_score, exam_score')
+        .select('*')
         .eq('class_id', filters.class_id)
         .eq('term', settings.current_term)
         .eq('session', settings.current_session);
@@ -415,7 +551,7 @@ export default function Scores() {
       const studentCounts: {[key: number]: number} = {};
 
       resultsData?.forEach(r => {
-        const total = (r.ca1_score || 0) + (r.ca2_score || 0) + (r.exam_score || 0);
+        const total = (Number(r.assgnt1_score) || 0) + (Number(r.assgnt2_score) || 0) + (Number(r.ca1_score) || 0) + (Number(r.ca2_score) || 0) + (Number(r.exam_score) || 0);
         studentAverages[r.student_id] = (studentAverages[r.student_id] || 0) + total;
         studentCounts[r.student_id] = (studentCounts[r.student_id] || 0) + 1;
       });
@@ -454,15 +590,18 @@ export default function Scores() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-8">
       <Toaster position="top-right" />
       
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Manage Scores & Skills</h1>
-          <p className="text-slate-500">Record academic performance and behavioral assessments.</p>
+          <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">Manage Scores & Skills</h1>
+          <p className="text-sm text-slate-500 mt-0.5">Record academic assessments, behavioral domains, and subject remarks.</p>
         </div>
         <div className="flex items-center gap-3">
+          <div className="text-xs font-medium text-slate-500 tabular-nums">
+            <span className="font-semibold text-[#1E293B]">{settings?.current_term} Term</span> · {settings?.current_session}
+          </div>
           <button 
             onClick={() => {
               setLoading(true);
@@ -470,44 +609,43 @@ export default function Scores() {
               if (filters.class_id) fetchSubjectsForClass(filters.class_id);
               if (students.length > 0) fetchStudents();
             }}
-            className="p-2 bg-white border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition-all"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors text-xs font-semibold"
             title="Refresh Data"
           >
-            <Activity className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
           </button>
-          <div className="px-4 py-2 bg-blue-50 text-blue-700 rounded-xl border border-blue-100 text-sm font-bold">
-            {settings?.current_term} Term | {settings?.current_session} Session
-          </div>
         </div>
       </header>
 
       {/* Tabs */}
-      <div className="flex p-1 bg-slate-200/50 rounded-2xl w-fit">
+      <div className="inline-flex p-1 bg-slate-100 border border-slate-200 rounded-lg">
         <button
           onClick={() => { setActiveTab('academic'); setStudents([]); }}
-          className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'academic' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          className={`px-4 py-2 rounded-md text-xs font-semibold transition-all ${
+            activeTab === 'academic' ? 'bg-white text-[#1B4FD8] shadow-xs' : 'text-slate-600 hover:text-[#1E293B]'
           }`}
         >
           Academic Scores
         </button>
         <button
           onClick={() => { setActiveTab('psychomotor'); setStudents([]); }}
-          className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${
-            activeTab === 'psychomotor' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          className={`px-4 py-2 rounded-md text-xs font-semibold transition-all ${
+            activeTab === 'psychomotor' ? 'bg-white text-[#1B4FD8] shadow-xs' : 'text-slate-600 hover:text-[#1E293B]'
           }`}
         >
           Psychomotor & Affective
         </button>
       </div>
 
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-wrap items-end gap-4">
+      {/* Filter Bar */}
+      <div className="bg-white p-5 rounded-xl border border-slate-200 flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-sm font-medium text-slate-700 mb-1">Class</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Class</label>
           <select
             value={filters.class_id}
             onChange={(e) => setFilters({...filters, class_id: e.target.value})}
-            className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+            className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none transition-all"
           >
             <option value="">Select Class</option>
             {classes.map(c => <option key={c.id} value={c.id}>{c.class_name}</option>)}
@@ -515,11 +653,11 @@ export default function Scores() {
         </div>
         {activeTab === 'academic' && (
           <div className="flex-1 min-w-[200px]">
-            <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subject</label>
             <select
               value={filters.subject_id}
               onChange={(e) => setFilters({...filters, subject_id: e.target.value})}
-              className="w-full px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none"
+              className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none transition-all"
             >
               <option value="">Select Subject</option>
               {subjects.map(s => <option key={s.id} value={s.id}>{s.subject_name}</option>)}
@@ -529,7 +667,7 @@ export default function Scores() {
         <button 
           onClick={fetchStudents}
           disabled={loading}
-          className="px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all flex items-center gap-2"
+          className="px-5 py-2.5 bg-[#1B4FD8] text-white rounded-lg hover:bg-[#1846C2] transition-colors flex items-center gap-2 text-sm font-semibold disabled:opacity-60"
         >
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           Load Students
@@ -537,8 +675,8 @@ export default function Scores() {
       </div>
 
       {students.length > 0 && (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-          <div className="p-4 border-b border-slate-100 flex flex-col md:flex-row items-center justify-between bg-slate-50/50 gap-4">
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between bg-slate-50/70 gap-3">
             <div className="relative flex-1 max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
@@ -546,33 +684,42 @@ export default function Scores() {
                 placeholder="Search students..."
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none transition-all"
               />
             </div>
             <div className="flex items-center gap-2 text-slate-600">
-              <AlertCircle className="w-4 h-4 text-orange-500" />
-              <span className="text-sm">
+              <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span className="text-xs font-medium tabular-nums">
                 {activeTab === 'academic' 
-                  ? 'Max CA1: 20 | Max CA2: 20 | Max Exam: 60 | Total: 100' 
-                  : 'Rating Scale: 5 (Excellent) to 1 (Poor)'}
+                  ? '1st Assgnt (5) · 2nd Assgnt (5) · 1st Test (15) · 2nd Test (15) · Exam (60) = 100' 
+                  : 'Rating Scale: 5 Excellent · 4 V-Good · 3 Good · 2 Fair · 1 Poor'}
               </span>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              {activeTab === 'academic' && (
+                <button 
+                  onClick={applyQuickCommentsAndSign}
+                  className="px-3.5 py-2 bg-white border border-slate-200 text-[#1E293B] rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-1.5 text-xs font-semibold"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5 text-[#1B4FD8]" />
+                  Auto-fill Comments & Sign
+                </button>
+              )}
               {activeTab === 'psychomotor' && (
                 <button 
                   onClick={generateAutomaticRemarks}
-                  className="px-4 py-2 bg-blue-50 text-blue-700 rounded-xl hover:bg-blue-100 transition-all flex items-center gap-2 text-sm font-bold"
+                  className="px-3.5 py-2 bg-white border border-slate-200 text-[#1E293B] rounded-lg hover:bg-slate-50 transition-colors flex items-center gap-1.5 text-xs font-semibold"
                 >
-                  <Brain className="w-4 h-4" />
+                  <FileCheck2 className="w-3.5 h-3.5 text-[#1B4FD8]" />
                   Auto-generate Remarks
                 </button>
               )}
               <button 
                 onClick={activeTab === 'academic' ? handleSaveAcademic : handleSavePsychomotor}
                 disabled={isSubmitting}
-                className="px-6 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 shadow-lg shadow-emerald-200 transition-all flex items-center gap-2 font-semibold"
+                className="px-4 py-2 bg-[#16A34A] text-white rounded-lg hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs font-semibold disabled:opacity-60"
               >
-                {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 Save All Changes
               </button>
             </div>
@@ -580,122 +727,175 @@ export default function Scores() {
 
           <div className="overflow-x-auto">
             {activeTab === 'academic' ? (
-              <table className="w-full text-left">
-                <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+              <table className="w-full text-left tabular-nums">
+                <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-4 font-semibold">Student Name</th>
-                    <th className="px-6 py-4 font-semibold">Admission No</th>
-                    <th className="px-6 py-4 font-semibold w-24">CA1 (20)</th>
-                    <th className="px-6 py-4 font-semibold w-24">CA2 (20)</th>
-                    <th className="px-6 py-4 font-semibold w-24">Exam (60)</th>
-                    <th className="px-6 py-4 font-semibold w-24">Total (100)</th>
-                    <th className="px-6 py-4 font-semibold text-right">Status</th>
+                    <th className="px-4 py-3 font-semibold">Student Name</th>
+                    <th className="px-4 py-3 font-semibold">Admission No</th>
+                    <th className="px-2 py-3 font-semibold text-center">1st Assgnt (5)</th>
+                    <th className="px-2 py-3 font-semibold text-center">2nd Assgnt (5)</th>
+                    <th className="px-2 py-3 font-semibold text-center">1st Test (15)</th>
+                    <th className="px-2 py-3 font-semibold text-center">2nd Test (15)</th>
+                    <th className="px-2 py-3 font-semibold text-center">Exams (60)</th>
+                    <th className="px-2 py-3 font-semibold text-center">Total (100)</th>
+                    <th className="px-3 py-3 font-semibold">Teacher's Comment</th>
+                    <th className="px-3 py-3 font-semibold text-center">Sign.</th>
+                    <th className="px-4 py-3 font-semibold text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredStudents.map((student) => (
-                    <tr key={student.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-4 font-medium text-slate-900">{student.first_name} {student.last_name}</td>
-                      <td className="px-6 py-4 text-slate-500 font-mono text-sm">{student.admission_number}</td>
-                      <td className="px-6 py-4">
-                        <input
-                          type="number"
-                          max={20}
-                          min={0}
-                          value={scores[student.id]?.ca1 || 0}
-                          onChange={(e) => {
-                            const val = Math.min(20, Math.max(0, parseInt(e.target.value) || 0));
-                            setScores({ ...scores, [student.id]: { ...scores[student.id], ca1: val } });
-                          }}
-                          className="w-20 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-bold text-center"
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <input
-                          type="number"
-                          max={20}
-                          min={0}
-                          value={scores[student.id]?.ca2 || 0}
-                          onChange={(e) => {
-                            const val = Math.min(20, Math.max(0, parseInt(e.target.value) || 0));
-                            setScores({ ...scores, [student.id]: { ...scores[student.id], ca2: val } });
-                          }}
-                          className="w-20 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-bold text-center"
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <input
-                          type="number"
-                          max={60}
-                          min={0}
-                          value={scores[student.id]?.exam || 0}
-                          onChange={(e) => {
-                            const val = Math.min(60, Math.max(0, parseInt(e.target.value) || 0));
-                            setScores({ ...scores, [student.id]: { ...scores[student.id], exam: val } });
-                          }}
-                          className="w-20 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-bold text-center"
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="w-20 py-2 bg-slate-100 border border-slate-200 rounded-lg text-center font-black text-slate-900">
-                          {(scores[student.id]?.ca1 || 0) + (scores[student.id]?.ca2 || 0) + (scores[student.id]?.exam || 0)}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        {scores[student.id]?.exists ? (
-                          <CheckCircle2 className="w-5 h-5 text-emerald-500 ml-auto" />
-                        ) : (
-                          <div className="w-5 h-5 rounded-full border-2 border-slate-200 ml-auto"></div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredStudents.map((student) => {
+                    const s = scores[student.id] || { assgnt1: 0, assgnt2: 0, ca1: 0, ca2: 0, exam: 0, teacher_comment: '', teacher_sign: '' };
+                    const rowTotal = (s.assgnt1 || 0) + (s.assgnt2 || 0) + (s.ca1 || 0) + (s.ca2 || 0) + (s.exam || 0);
+                    return (
+                      <tr key={student.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 font-semibold text-sm text-[#1E293B] whitespace-nowrap">{student.first_name} {student.last_name}</td>
+                        <td className="px-4 py-3 text-slate-500 font-mono text-xs whitespace-nowrap">{student.admission_number}</td>
+                        <td className="px-2 py-3">
+                          <input
+                            type="number"
+                            max={5}
+                            min={0}
+                            value={s.assgnt1 || 0}
+                            onChange={(e) => {
+                              const val = Math.min(5, Math.max(0, parseInt(e.target.value) || 0));
+                              setScores({ ...scores, [student.id]: { ...s, assgnt1: val } });
+                            }}
+                            className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <input
+                            type="number"
+                            max={5}
+                            min={0}
+                            value={s.assgnt2 || 0}
+                            onChange={(e) => {
+                              const val = Math.min(5, Math.max(0, parseInt(e.target.value) || 0));
+                              setScores({ ...scores, [student.id]: { ...s, assgnt2: val } });
+                            }}
+                            className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <input
+                            type="number"
+                            max={15}
+                            min={0}
+                            value={s.ca1 || 0}
+                            onChange={(e) => {
+                              const val = Math.min(15, Math.max(0, parseInt(e.target.value) || 0));
+                              setScores({ ...scores, [student.id]: { ...s, ca1: val } });
+                            }}
+                            className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <input
+                            type="number"
+                            max={15}
+                            min={0}
+                            value={s.ca2 || 0}
+                            onChange={(e) => {
+                              const val = Math.min(15, Math.max(0, parseInt(e.target.value) || 0));
+                              setScores({ ...scores, [student.id]: { ...s, ca2: val } });
+                            }}
+                            className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <input
+                            type="number"
+                            max={60}
+                            min={0}
+                            value={s.exam || 0}
+                            onChange={(e) => {
+                              const val = Math.min(60, Math.max(0, parseInt(e.target.value) || 0));
+                              setScores({ ...scores, [student.id]: { ...s, exam: val } });
+                            }}
+                            className="w-16 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-3">
+                          <div className={`w-16 py-1.5 border rounded-lg text-center font-bold text-sm tabular-nums ${
+                            rowTotal >= 70 ? 'bg-emerald-50 border-emerald-200 text-emerald-700' :
+                            rowTotal >= 50 ? 'bg-slate-50 border-slate-200 text-[#1E293B]' :
+                            rowTotal > 0 ? 'bg-rose-50 border-rose-200 text-rose-700' :
+                            'bg-slate-50 border-slate-200 text-slate-400'
+                          }`}>
+                            {rowTotal}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <input
+                            type="text"
+                            value={s.teacher_comment || ''}
+                            onChange={(e) => setScores({ ...scores, [student.id]: { ...s, teacher_comment: e.target.value } })}
+                            placeholder={rowTotal > 0 ? getAutoSubjectComment(rowTotal) : 'e.g. V. Good'}
+                            className="w-32 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-xs"
+                          />
+                        </td>
+                        <td className="px-3 py-3">
+                          <input
+                            type="text"
+                            value={s.teacher_sign || ''}
+                            onChange={(e) => setScores({ ...scores, [student.id]: { ...s, teacher_sign: e.target.value } })}
+                            placeholder="Initials"
+                            className="w-20 px-2 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-xs text-center font-medium"
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {s.exists ? (
+                            <CheckCircle2 className="w-4 h-4 text-[#22C55E] ml-auto" />
+                          ) : (
+                            <span className="text-[11px] font-medium text-slate-400">Draft</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             ) : (
-              <div className="p-6 space-y-8">
+              <div className="p-5 space-y-5 bg-slate-50/40">
                 {filteredStudents.map((student) => (
-                  <div key={student.id} className="bg-slate-50 rounded-2xl p-6 border border-slate-200">
-                    <div className="flex items-center justify-between mb-6">
+                  <div key={student.id} className="bg-white rounded-xl p-5 border border-slate-200">
+                    <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold">
+                        <div className="w-9 h-9 bg-[#1B4FD8]/10 text-[#1B4FD8] rounded-lg flex items-center justify-center font-bold text-xs">
                           {student.first_name[0]}{student.last_name[0]}
                         </div>
                         <div>
-                          <h3 className="font-bold text-slate-900">{student.first_name} {student.last_name}</h3>
+                          <h3 className="font-semibold text-sm text-[#1E293B]">{student.first_name} {student.last_name}</h3>
                           <p className="text-xs text-slate-500 font-mono">{student.admission_number}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4">
-                        <div className="flex flex-col items-end">
-                          <label className="text-[10px] font-bold text-slate-400 uppercase">Attendance</label>
-                          <div className="flex items-center gap-2">
-                            <input 
-                              type="number" 
-                              placeholder="Present"
-                              value={psychomotor[student.id]?.days_present || ''}
-                              onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], days_present: parseInt(e.target.value)}})}
-                              className="w-16 px-2 py-1 text-xs border border-slate-200 rounded bg-white text-center"
-                            />
-                            <span className="text-slate-300">/</span>
-                            <input 
-                              type="number" 
-                              placeholder="Total"
-                              value={psychomotor[student.id]?.total_days || ''}
-                              onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], total_days: parseInt(e.target.value)}})}
-                              className="w-16 px-2 py-1 text-xs border border-slate-200 rounded bg-white text-center"
-                            />
-                          </div>
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-semibold text-slate-500">Attendance:</label>
+                        <input 
+                          type="number" 
+                          placeholder="Present"
+                          value={psychomotor[student.id]?.days_present || ''}
+                          onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], days_present: parseInt(e.target.value)}})}
+                          className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-center tabular-nums focus:border-[#1B4FD8] outline-none"
+                        />
+                        <span className="text-slate-400 text-xs">/</span>
+                        <input 
+                          type="number" 
+                          placeholder="Total"
+                          value={psychomotor[student.id]?.total_days || ''}
+                          onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], total_days: parseInt(e.target.value)}})}
+                          className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-center tabular-nums focus:border-[#1B4FD8] outline-none"
+                        />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       {/* Psychomotor */}
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-2 text-blue-600 font-bold text-sm border-b border-blue-100 pb-2">
-                          <Activity className="w-4 h-4" />
-                          Psychomotor Skills
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2 text-[#1B4FD8] font-semibold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
+                          <Activity className="w-3.5 h-3.5" />
+                          Psychomotor Domain
                         </div>
                         {[
                           { key: 'handwriting', label: 'Handwriting' },
@@ -703,7 +903,7 @@ export default function Scores() {
                           { key: 'games', label: 'Games' },
                           { key: 'sports', label: 'Sports' },
                           { key: 'gymnastics', label: 'Gymnastics' },
-                          { key: 'handling_tools', label: 'Handling Tools' },
+                          { key: 'handling_tools', label: 'Handling Workshop Tools' },
                           { key: 'drawing_painting', label: 'Drawing & Painting' },
                           { key: 'crafts', label: 'Crafts' },
                           { key: 'musical_skills', label: 'Musical Skills' },
@@ -722,30 +922,40 @@ export default function Scores() {
                       </div>
 
                       {/* Affective */}
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-2 text-rose-600 font-bold text-sm border-b border-rose-100 pb-2">
-                          <Heart className="w-4 h-4" />
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2 text-rose-600 font-semibold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
+                          <Heart className="w-3.5 h-3.5" />
                           Affective Domain
                         </div>
                         {[
                           { key: 'punctuality', label: 'Punctuality' },
-                          { key: 'neatness', label: 'Neatness' },
+                          { key: 'attendance_at_lesson', label: 'Attendance at Lesson' },
+                          { key: 'reliability', label: 'Reliability' },
                           { key: 'politeness', label: 'Politeness' },
                           { key: 'honesty', label: 'Honesty' },
-                          { key: 'relationship_with_others', label: 'Relationship' },
-                          { key: 'leadership', label: 'Leadership' },
+                          { key: 'relationship_with_staff', label: 'Relationship with Staff' },
+                          { key: 'relationship_with_students', label: 'Relationship with Students' },
+                          { key: 'self_control', label: 'Self Control' },
+                          { key: 'spirit_of_cooperation', label: 'Spirit of Cooperation' },
+                          { key: 'sense_of_responsibility', label: 'Sense of Responsibility' },
+                          { key: 'attentiveness', label: 'Attentiveness' },
+                          { key: 'initiative', label: 'Initiative' },
+                          { key: 'organization', label: 'Organization' },
+                          { key: 'perseverance', label: 'Perseverance' },
+                          { key: 'neatness', label: 'Neatness' },
+                          { key: 'leadership', label: 'Sense of Leadership' },
+                          { key: 'respect', label: 'Respect' },
+                          { key: 'industry', label: 'Industry' },
+                          { key: 'relationship_with_others', label: 'Relationship with Others' },
                           { key: 'emotional_stability', label: 'Emotional Stability' },
                           { key: 'health', label: 'Health' },
-                          { key: 'self_control', label: 'Self Control' },
-                          { key: 'attentiveness', label: 'Attentiveness' },
-                          { key: 'perseverance', label: 'Perseverance' },
                         ].map(skill => (
                           <div key={skill.key} className="flex items-center justify-between">
                             <label className="text-xs text-slate-600">{skill.label}</label>
                             <select 
                               value={psychomotor[student.id]?.[skill.key] || 0}
                               onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], [skill.key]: parseInt(e.target.value)}})}
-                              className="text-xs border border-slate-200 rounded px-1 py-0.5 bg-white"
+                              className="text-xs border border-slate-200 rounded-md px-1.5 py-0.5 bg-white tabular-nums focus:border-[#1B4FD8] outline-none"
                             >
                               {[0,1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
                             </select>
@@ -754,28 +964,28 @@ export default function Scores() {
                       </div>
 
                       {/* Remarks */}
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-2 text-amber-600 font-bold text-sm border-b border-amber-100 pb-2">
-                          <MessageSquare className="w-4 h-4" />
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2 text-amber-600 font-semibold text-xs uppercase tracking-wider border-b border-slate-100 pb-2">
+                          <MessageSquare className="w-3.5 h-3.5" />
                           Remarks
                         </div>
-                        <div className="space-y-4">
+                        <div className="space-y-3">
                           <div>
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Teacher's Remark</label>
+                            <label className="block text-[11px] font-semibold text-slate-500 mb-1">Teacher's Remark</label>
                             <textarea 
                               value={psychomotor[student.id]?.teacher_remark || ''}
                               onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], teacher_remark: e.target.value}})}
-                              className="w-full h-24 p-3 text-sm border border-slate-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-amber-500"
+                              className="w-full h-24 p-2.5 text-xs border border-slate-200 rounded-lg bg-white outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
                               placeholder="Enter behavioral remark..."
                             />
                           </div>
                           {(profile?.role === 'admin' || profile?.role === 'exam_officer') && (
                             <div>
-                              <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Principal's Remark</label>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Principal's Remark</label>
                               <textarea 
                                 value={psychomotor[student.id]?.principal_remark || ''}
                                 onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], principal_remark: e.target.value}})}
-                                className="w-full h-24 p-3 text-sm border border-slate-200 rounded-xl bg-white outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full h-24 p-2.5 text-xs border border-slate-200 rounded-lg bg-white outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
                                 placeholder="Enter principal's remark..."
                               />
                             </div>
