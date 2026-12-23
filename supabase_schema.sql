@@ -382,6 +382,25 @@ DO $$ BEGIN
         ALTER TABLE students ADD COLUMN former_class_id BIGINT REFERENCES classes(id) ON DELETE SET NULL;
     END IF;
 
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='school_logo_url') THEN
+        ALTER TABLE settings ADD COLUMN school_logo_url TEXT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='principal_signature_url') THEN
+        ALTER TABLE settings ADD COLUMN principal_signature_url TEXT;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='id_card_header_color') THEN
+        ALTER TABLE settings ADD COLUMN id_card_header_color TEXT DEFAULT '#2563eb';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='id_card_accent_color') THEN
+        ALTER TABLE settings ADD COLUMN id_card_accent_color TEXT DEFAULT '#3b82f6';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='id_card_primary_text_color') THEN
+        ALTER TABLE settings ADD COLUMN id_card_primary_text_color TEXT DEFAULT '#0f172a';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='id_card_font_style') THEN
+        ALTER TABLE settings ADD COLUMN id_card_font_style TEXT DEFAULT 'helvetica';
+    END IF;
+
     IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='settings' AND column_name='next_term_begins') THEN
         ALTER TABLE settings ADD COLUMN next_term_begins TEXT;
     END IF;

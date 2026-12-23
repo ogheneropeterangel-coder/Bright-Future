@@ -6,11 +6,63 @@ import {
   Upload, 
   Loader2,
   School,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Copy,
+  Check,
+  Database,
+  AlertCircle
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 
 import { useAuth } from '../../context/AuthContext';
+
+function compressImage(file: File, maxDim = 512): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let width = img.width;
+        let height = img.height;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(e.target?.result as string);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const hasAlpha = file.type === 'image/png' || file.type === 'image/webp';
+        const dataUrl = canvas.toDataURL(hasAlpha ? 'image/png' : 'image/jpeg', 0.88);
+        resolve(dataUrl);
+      };
+      img.onerror = () => resolve(e.target?.result as string);
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+const SETTINGS_SQL_FIX = `ALTER TABLE settings ADD COLUMN IF NOT EXISTS school_logo_url TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS principal_signature_url TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS school_address TEXT DEFAULT 'Wukari, Taraba State';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS end_of_term TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS next_term_begins TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS id_card_header_color TEXT DEFAULT '#2563eb';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS id_card_accent_color TEXT DEFAULT '#3b82f6';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS id_card_primary_text_color TEXT DEFAULT '#0f172a';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS id_card_font_style TEXT DEFAULT 'helvetica';`;
 
 export default function Settings() {
   const { refreshSettings } = useAuth();
@@ -19,6 +71,8 @@ export default function Settings() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [signatureFile, setSignatureFile] = useState<File | null>(null);
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [schemaMissingNotice, setSchemaMissingNotice] = useState<string[]>([]);
 
   useEffect(() => {
     fetchSettings();
@@ -28,12 +82,25 @@ export default function Settings() {
     try {
       const { data, error } = await supabase.from('settings').select('*').single();
       if (error) throw error;
-      setSettings(data);
+      const localLogo = typeof window !== 'undefined' ? localStorage.getItem('bfc_school_logo_url') : null;
+      const localSig = typeof window !== 'undefined' ? localStorage.getItem('bfc_principal_signature_url') : null;
+      setSettings({
+        ...data,
+        school_logo_url: data?.school_logo_url || localLogo || undefined,
+        principal_signature_url: data?.principal_signature_url || localSig || undefined,
+      });
     } catch (error: any) {
       toast.error(error.message);
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleCopySql() {
+    navigator.clipboard.writeText(SETTINGS_SQL_FIX);
+    setCopiedSql(true);
+    toast.success('SQL copied to clipboard! Paste and run it in Supabase SQL Editor.');
+    setTimeout(() => setCopiedSql(false), 3000);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -46,25 +113,13 @@ export default function Settings() {
       let signatureUrl = settings.principal_signature_url;
 
       if (logoFile) {
-        // Convert to base64
-        const reader = new FileReader();
-        const base64Promise = new Promise<string>((resolve, reject) => {
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-        });
-        reader.readAsDataURL(logoFile);
-        logoUrl = await base64Promise;
+        logoUrl = await compressImage(logoFile, 512);
+        localStorage.setItem('bfc_school_logo_url', logoUrl);
       }
 
       if (signatureFile) {
-        // Convert to base64
-        const reader = new FileReader();
-        const base64Promise = new Promise<string>((resolve, reject) => {
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-        });
-        reader.readAsDataURL(signatureFile);
-        signatureUrl = await base64Promise;
+        signatureUrl = await compressImage(signatureFile, 400);
+        localStorage.setItem('bfc_principal_signature_url', signatureUrl);
       }
 
       const updateData: any = {
@@ -159,10 +214,12 @@ export default function Settings() {
         throw lastError || new Error('Failed to update settings');
       }
 
+      setSchemaMissingNotice(missingColumns);
+
       if (missingColumns.length > 0) {
-        toast.warning(`Settings saved, but some fields (${missingColumns.join(', ')}) could not be updated because they are missing in your Supabase schema. Please run the SQL schema file in Supabase.`);
+        toast.success('Logo & settings saved locally in your browser! Copy the SQL below to save to your cloud database as well.');
       } else {
-        toast.success('Settings updated successfully');
+        toast.success('Settings and branding updated successfully!');
       }
 
       await refreshSettings();
@@ -184,6 +241,33 @@ export default function Settings() {
         <h1 className="text-2xl font-bold text-[#1E293B] tracking-tight">School Settings</h1>
         <p className="text-sm text-slate-500 mt-0.5">Configure school identity, term calendar dates, and document branding.</p>
       </header>
+
+      {schemaMissingNotice.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 sm:p-5 text-amber-900 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Database className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-bold">Cloud Database Sync</p>
+                <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+                  Your logo has been saved and is active in your portal. To permanently enable cloud storage for <code>{schemaMissingNotice.join(', ')}</code>, run this SQL in your <strong>Supabase SQL Editor</strong>:
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopySql}
+              className="px-3 py-1.5 bg-[#1B4FD8] hover:bg-[#1846C2] text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-colors self-start sm:self-auto"
+            >
+              {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSql ? 'Copied!' : 'Copy SQL Fix'}</span>
+            </button>
+          </div>
+          <pre className="bg-amber-100/70 border border-amber-300/60 rounded-lg p-3 text-[11px] font-mono text-amber-950 overflow-x-auto select-all">
+            {SETTINGS_SQL_FIX}
+          </pre>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-7">

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { Loader2, School, Eye, EyeOff, User, Lock, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, School, Eye, EyeOff, User, Lock, Check } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { motion } from 'motion/react';
 import { getHomeRoute } from '../lib/utils';
@@ -237,20 +237,7 @@ export default function Login() {
           })}
           <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/45 via-transparent to-[#0F172A]/15 pointer-events-none" />
 
-          {/* Mobile Carousel Indicators */}
-          <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0F172A]/50 backdrop-blur-sm">
-            {bgImages.map((_, idx) => (
-              <button
-                key={`mobile-dot-${idx}`}
-                type="button"
-                onClick={() => setBgIndex(idx)}
-                aria-label={`Show image ${idx + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === bgIndex ? 'w-5 bg-white' : 'w-1.5 bg-white/50'
-                }`}
-              />
-            ))}
-          </div>
+          {/* Background subtle overlay */}
         </div>
 
         {/* Overlapping White Form Sheet */}
@@ -506,39 +493,6 @@ export default function Login() {
             </form>
           </div>
         </motion.div>
-
-        {/* Carousel Indicators */}
-        <div className="relative z-10 mt-6 flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#0F172A]/65 backdrop-blur-md border border-white/15">
-          <button
-            type="button"
-            onClick={() => setBgIndex((prev) => (prev - 1 + bgImages.length) % bgImages.length)}
-            aria-label="Previous background image"
-            className="p-1 text-slate-300 hover:text-white transition-colors"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <div className="flex items-center gap-1.5">
-            {bgImages.map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setBgIndex(idx)}
-                aria-label={`Show image ${idx + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  idx === bgIndex ? 'w-6 bg-[#1B4FD8]' : 'w-2 bg-white/40 hover:bg-white/70'
-                }`}
-              />
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => setBgIndex((prev) => (prev + 1) % bgImages.length)}
-            aria-label="Next background image"
-            className="p-1 text-slate-300 hover:text-white transition-colors"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
       </div>
     </>
   );

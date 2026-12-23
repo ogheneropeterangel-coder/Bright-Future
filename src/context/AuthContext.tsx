@@ -59,7 +59,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data, error } = await supabase.from('settings').select('*').single();
       if (error) throw error;
-      setSettings(data);
+      const localLogo = typeof window !== 'undefined' ? localStorage.getItem('bfc_school_logo_url') : null;
+      const localSig = typeof window !== 'undefined' ? localStorage.getItem('bfc_principal_signature_url') : null;
+      setSettings({
+        ...data,
+        school_logo_url: data?.school_logo_url || localLogo || undefined,
+        principal_signature_url: data?.principal_signature_url || localSig || undefined,
+      });
     } catch (error) {
       console.error('Error fetching settings:', error);
     }
