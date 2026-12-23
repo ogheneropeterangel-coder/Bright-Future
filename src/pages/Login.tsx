@@ -344,9 +344,22 @@ export default function Login() {
             </form>
           </div>
 
-          <p className="text-center text-[11px] text-slate-400 pt-6">
-            {schoolName} Portal
-          </p>
+          <div className="text-center pt-6 space-y-0.5">
+            <p className="text-[11px] text-slate-500 font-medium">
+              {schoolName}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              Powered by{' '}
+              <a
+                href="https://klasva.xyz"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#1B4FD8] font-semibold hover:underline"
+              >
+                Klasva
+              </a>
+            </p>
+          </div>
         </div>
       </div>
 
@@ -493,6 +506,24 @@ export default function Login() {
             </form>
           </div>
         </motion.div>
+
+        {/* Down under after school name */}
+        <div className="relative z-10 mt-6 text-center space-y-0.5">
+          <p className="text-xs text-slate-300 font-medium tracking-wide">
+            {schoolName}
+          </p>
+          <p className="text-xs text-slate-400">
+            Powered by{' '}
+            <a
+              href="https://klasva.xyz"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#60A5FA] hover:text-white font-semibold transition-colors"
+            >
+              Klasva
+            </a>
+          </p>
+        </div>
       </div>
     </>
   );
