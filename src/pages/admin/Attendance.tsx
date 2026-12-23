@@ -14,6 +14,7 @@ import { Toaster, toast } from 'sonner';
 import { Class, Student, Attendance } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { Navigate } from 'react-router-dom';
+import { getHomeRoute, escapeCsvCell } from '../../lib/utils';
 
 export default function AdminAttendance() {
   const { profile } = useAuth();
@@ -26,17 +27,21 @@ export default function AdminAttendance() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
+  useEffect(() => {
+    if (canManage) {
+      fetchInitialData();
+    }
+  }, [canManage]);
+
+  useEffect(() => {
+    if (canManage) {
+      fetchAttendance();
+    }
+  }, [selectedClass, attendanceDate, canManage]);
+
   if (!canManage && profile) {
-    return <Navigate to="/teacher" replace />;
+    return <Navigate to={getHomeRoute(profile.role)} replace />;
   }
-
-  useEffect(() => {
-    fetchInitialData();
-  }, []);
-
-  useEffect(() => {
-    fetchAttendance();
-  }, [selectedClass, attendanceDate]);
 
   async function fetchInitialData() {
     try {
@@ -84,15 +89,16 @@ export default function AdminAttendance() {
       return;
     }
     const headers = ['Admission Number', 'Student Name', 'Status', 'Remarks', 'Date', 'Logged At'];
+    const sanitize = (v: unknown) => `"${escapeCsvCell(v).replace(/"/g, '""')}"`;
     const rows = filteredRecords.map((record) => {
       const student = (record as any).student;
       return [
-        `"${student?.admission_number || ''}"`,
-        `"${student?.first_name || ''} ${student?.last_name || ''}"`,
-        `"${record.status}"`,
-        `"${(record.remark || '').replace(/"/g, '""')}"`,
-        `"${attendanceDate}"`,
-        `"${new Date(record.created_at).toLocaleString()}"`
+        sanitize(student?.admission_number || ''),
+        sanitize(`${student?.first_name || ''} ${student?.last_name || ''}`.trim()),
+        sanitize(record.status),
+        sanitize(record.remark || ''),
+        sanitize(attendanceDate),
+        sanitize(new Date(record.created_at).toLocaleString())
       ].join(',');
     });
     const csv = [headers.join(','), ...rows].join('\n');

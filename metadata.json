@@ -1,5 +1,8 @@
 {
   "name": "Bright Future College",
   "description": "Bright Future College - Advanced School Management System with Optimized Real-time Dashboards and Performance Monitoring",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

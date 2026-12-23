@@ -316,7 +316,7 @@ export default function Alumni() {
       {/* Alumni Detail Modal */}
       {isDetailModalOpen && selectedAlumni && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-3xl overflow-hidden my-8 border border-slate-200">
+          <div id="printable-alumni" className="bg-white rounded-2xl shadow-xl w-full max-w-3xl overflow-hidden my-8 border border-slate-200">
             <div className="px-6 py-5 bg-[#1E293B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 bg-[#1B4FD8] rounded-xl flex items-center justify-center text-white shrink-0">
@@ -329,7 +329,7 @@ export default function Alumni() {
               </div>
               <button 
                 onClick={() => setIsDetailModalOpen(false)}
-                className="px-3.5 py-1.5 border border-slate-600 hover:border-slate-400 text-slate-200 hover:text-white rounded-lg transition-colors text-xs font-semibold"
+                className="no-print px-3.5 py-1.5 border border-slate-600 hover:border-slate-400 text-slate-200 hover:text-white rounded-lg transition-colors text-xs font-semibold"
               >
                 Close
               </button>
@@ -451,6 +451,12 @@ export default function Alumni() {
                               (Number(record.exam_score) || 0) ||
                               Number(record.total_score) ||
                               0;
+                            const computedGrade =
+                              computedTotal >= 70 ? 'A' :
+                              computedTotal >= 60 ? 'B' :
+                              computedTotal >= 50 ? 'C' :
+                              computedTotal >= 45 ? 'D' :
+                              computedTotal >= 40 ? 'E' : 'F';
                             return (
                               <div key={record.id} className="p-3.5 hover:bg-slate-50 flex justify-between items-center text-sm gap-4">
                                 <div>
@@ -465,7 +471,7 @@ export default function Alumni() {
                                   }`}>
                                     {computedTotal}%
                                   </span>
-                                  {record.grade && <p className="text-[11px] text-slate-400 mt-1">Grade: {record.grade}</p>}
+                                  <p className="text-[11px] text-slate-500 mt-1">Grade: {computedGrade}</p>
                                 </div>
                               </div>
                             );
@@ -490,12 +496,14 @@ export default function Alumni() {
                           {feeRecords.map((record) => (
                             <div key={record.id} className="p-3.5 hover:bg-slate-50 flex justify-between items-center text-sm gap-4">
                               <div>
-                                <p className="font-semibold text-[#1E293B]">{record.fee_name || 'Termly Tuition Fee'}</p>
-                                <p className="text-slate-500 text-xs">{record.session} · {record.term} Term</p>
+                                <p className="font-semibold text-[#1E293B]">{record.session} · {record.term} Term Tuition</p>
+                                <p className="text-slate-500 text-xs">
+                                  Total: ₦{(Number(record.total_amount) || 0).toLocaleString()} · Status: {record.status || 'N/A'}
+                                </p>
                               </div>
                               <div className="text-right">
                                 <span className="font-bold text-[#16A34A]">
-                                  ₦{(record.amount_paid || 0).toLocaleString()}
+                                  ₦{(Number(record.amount_paid) || 0).toLocaleString()}
                                 </span>
                                 <p className="text-[11px] text-slate-400 mt-0.5">{new Date(record.created_at).toLocaleDateString()}</p>
                               </div>
@@ -510,7 +518,7 @@ export default function Alumni() {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+            <div className="no-print px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
               <button 
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1E293B] text-white rounded-lg hover:bg-slate-800 transition-colors text-xs font-semibold"

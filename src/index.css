@@ -62,8 +62,18 @@
       margin: 10mm;
     }
 
-    body {
+    html,
+    body,
+    #root,
+    #root > div,
+    main {
+      height: auto !important;
+      min-height: 0 !important;
+      overflow: visible !important;
       background: white !important;
+    }
+
+    body {
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
     }
@@ -72,12 +82,33 @@
       visibility: hidden !important;
     }
 
+    .no-print,
+    .no-print * {
+      display: none !important;
+      visibility: hidden !important;
+    }
+
+    .printable-area,
+    .printable-area *,
     #printable-report,
-    #printable-report * {
+    #printable-report *,
+    #printable-transcript,
+    #printable-transcript *,
+    #printable-permits,
+    #printable-permits *,
+    #printable-receipt,
+    #printable-receipt *,
+    #printable-alumni,
+    #printable-alumni * {
       visibility: visible !important;
     }
 
-    #printable-report {
+    .printable-area,
+    #printable-report,
+    #printable-transcript,
+    #printable-permits,
+    #printable-receipt,
+    #printable-alumni {
       position: absolute !important;
       left: 0 !important;
       top: 0 !important;
@@ -88,6 +119,8 @@
       border: none !important;
       border-radius: 0 !important;
       box-shadow: none !important;
+      max-height: none !important;
+      overflow: visible !important;
     }
   }
 }

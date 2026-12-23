@@ -40,8 +40,11 @@ export default function Promotion() {
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
   useEffect(() => {
-    if (profile && canManage) {
+    if (!profile) return;
+    if (canManage) {
       fetchData();
+    } else {
+      setLoading(false);
     }
   }, [profile, canManage]);
 
@@ -87,6 +90,24 @@ export default function Promotion() {
     const targetClassName = classes.find(c => c.id.toString() === targetClass)?.class_name;
     setIsSubmitting(true);
     try {
+      const enrollmentRows = students
+        .filter(s => selectedStudents.includes(s.id) && s.class_id)
+        .map(s => ({
+          student_id: s.id,
+          class_id: s.class_id,
+          session: settings?.current_session || '2025/2026',
+          term: settings?.current_term || '3rd',
+        }));
+
+      if (enrollmentRows.length > 0) {
+        const { error: enrollError } = await supabase
+          .from('student_enrollments')
+          .upsert(enrollmentRows, { onConflict: 'student_id,session' });
+        if (enrollError && enrollError.code !== 'PGRST205' && !enrollError.message?.includes('does not exist')) {
+          console.warn('Enrollment history log skipped:', enrollError.message);
+        }
+      }
+
       const { error } = await supabase
         .from('students')
         .update({ class_id: parseInt(targetClass) })
@@ -107,31 +128,39 @@ export default function Promotion() {
   };
 
   const getCumulativeAverage = (studentId: number) => {
-    const studentResults = sessionResults.filter(r => r.student_id === studentId);
-    if (studentResults.length === 0) return 0;
+    const sumTerm = (r: any) =>
+      r
+        ? Number(r.assgnt1_score || 0) +
+          Number(r.assgnt2_score || 0) +
+          Number(r.ca1_score || 0) +
+          Number(r.ca2_score || 0) +
+          Number(r.exam_score || 0)
+        : 0;
+
+    const studentResults = sessionResults.filter(r => r.student_id === studentId && sumTerm(r) > 0);
+    if (studentResults.length === 0) return '0.00';
 
     const subjects = Array.from(new Set(studentResults.map(r => r.subject_id)));
     let weightedTotal = 0;
-    
+
     subjects.forEach(subId => {
       const term1 = studentResults.find(r => r.subject_id === subId && r.term.toLowerCase().includes('1st'));
       const term2 = studentResults.find(r => r.subject_id === subId && r.term.toLowerCase().includes('2nd'));
       const term3 = studentResults.find(r => r.subject_id === subId && r.term.toLowerCase().includes('3rd'));
 
-      const sumTerm = (r: any) =>
-        r
-          ? Number(r.assgnt1_score || 0) +
-            Number(r.assgnt2_score || 0) +
-            Number(r.ca1_score || 0) +
-            Number(r.ca2_score || 0) +
-            Number(r.exam_score || 0)
-          : 0;
-
       const t1 = sumTerm(term1);
       const t2 = sumTerm(term2);
       const t3 = sumTerm(term3);
 
-      weightedTotal += (t1 * 0.3) + (t2 * 0.3) + (t3 * 0.4);
+      let wSum = 0;
+      let wDenom = 0;
+      if (t1 > 0) { wSum += t1 * 0.3; wDenom += 0.3; }
+      if (t2 > 0) { wSum += t2 * 0.3; wDenom += 0.3; }
+      if (t3 > 0) { wSum += t3 * 0.4; wDenom += 0.4; }
+
+      if (wDenom > 0) {
+        weightedTotal += wSum / wDenom;
+      }
     });
 
     return (weightedTotal / subjects.length).toFixed(2);

@@ -31,28 +31,40 @@ export default function TeacherAttendance() {
   }, [profile]);
 
   useEffect(() => {
-    if (selectedClass) {
+    if (selectedClass && settings) {
       fetchStudentsAndAttendance();
     }
-  }, [selectedClass, attendanceDate]);
+  }, [selectedClass, attendanceDate, settings]);
 
   async function fetchInitialData() {
     if (!profile) return;
     try {
-      // Get classes assigned to this teacher
-      const { data: directClasses } = await supabase
-        .from('classes')
-        .select('*')
-        .eq('teacher_id', profile.id);
+      const [{ data: directClasses }, { data: pivotClasses }, { data: teacherSubjects }] = await Promise.all([
+        supabase.from('classes').select('*').eq('teacher_id', profile.id),
+        supabase.from('teacher_classes').select('class_id, classes(*)').eq('teacher_id', profile.id),
+        supabase.from('teacher_subjects').select('subject_id').eq('teacher_id', profile.id),
+      ]);
 
-      const { data: pivotClasses } = await supabase
-        .from('teacher_classes')
-        .select('class_id, classes(*)')
-        .eq('teacher_id', profile.id);
+      const teacherSubjectIds = teacherSubjects?.map(ts => ts.subject_id) || [];
+      let subjectClasses: Class[] = [];
+      if (teacherSubjectIds.length > 0) {
+        const { data: scData } = await supabase
+          .from('class_subjects')
+          .select('class_id, classes(*)')
+          .in('subject_id', teacherSubjectIds);
+        subjectClasses = (scData || [])
+          .map((sc: any) => (Array.isArray(sc.classes) ? sc.classes[0] : sc.classes))
+          .filter(Boolean) as Class[];
+      }
+
+      const pivotClassRows = (pivotClasses || [])
+        .map((p: any) => (Array.isArray(p.classes) ? p.classes[0] : p.classes))
+        .filter(Boolean) as Class[];
 
       const allClasses = [
         ...(directClasses || []),
-        ...(pivotClasses?.map(p => p.classes).filter(Boolean) || [])
+        ...pivotClassRows,
+        ...subjectClasses
       ] as Class[];
 
       // Unique by ID
@@ -140,9 +152,14 @@ export default function TeacherAttendance() {
 
   async function handleSave() {
     if (!selectedClass || !attendanceDate || !settings) return;
+    const entries = Object.entries(attendanceData);
+    if (entries.length === 0) {
+      toast.error('No students available to save attendance.');
+      return;
+    }
     setSaving(true);
     try {
-      const records = Object.entries(attendanceData).map(([studentId, data]) => ({
+      const records = entries.map(([studentId, data]) => ({
         student_id: parseInt(studentId),
         class_id: parseInt(selectedClass),
         date: attendanceDate,

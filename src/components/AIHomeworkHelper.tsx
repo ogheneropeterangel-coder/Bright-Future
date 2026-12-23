@@ -1,63 +1,43 @@
 import React, { useState } from 'react';
-import { GoogleGenAI, Type } from "@google/genai";
-import { Send, Loader2, BookOpen, Lightbulb, MessageSquare } from 'lucide-react';
+import { Send, Loader2, BookOpen, Lightbulb, MessageSquare, AlertCircle } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { supabase } from '../lib/supabase';
 
 export default function AIHomeworkHelper() {
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<{ answer: string; examples: string[] } | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function askAI() {
     if (!question.trim()) return;
     setLoading(true);
     setResponse(null);
+    setErrorMessage(null);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const model = "gemini-3.1-pro-preview";
-
-      const prompt = `You are a helpful Study Assistant for students.
-      A student has asked the following question: "${question}"
-
-      Please provide:
-      1. A clear and simplified explanation that is easy for a student to understand.
-      2. 2-3 practical, real-world examples that illustrate the concept.`;
-
-      const result = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              answer: {
-                type: Type.STRING,
-                description: "A clear and simplified answer that is easy for a student to understand (markdown supported)."
-              },
-              examples: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: "2-3 practical, real-world examples that illustrate the concept."
-              }
-            },
-            required: ["answer", "examples"]
-          }
-        }
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/ai/study-helper', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({ question: question.trim() }),
       });
 
-      const text = result.text;
-      if (text) {
-        const parsed = JSON.parse(text);
-        setResponse(parsed);
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Unable to process your question right now.');
       }
-    } catch (error) {
-      console.error('AI Error:', error);
+
       setResponse({
-        answer: "Unable to process your question right now. Please try again shortly.",
-        examples: []
+        answer: payload.answer || '',
+        examples: Array.isArray(payload.examples) ? payload.examples : [],
       });
+    } catch (error: any) {
+      console.error('AI Error:', error);
+      setErrorMessage(error?.message || 'Unable to process your question right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -104,6 +84,13 @@ export default function AIHomeworkHelper() {
           </div>
         )}
 
+        {errorMessage && (
+          <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         {response && (
           <div className="space-y-4 pt-4 border-t border-slate-200">
             <div className="p-5 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
@@ -138,6 +125,7 @@ export default function AIHomeworkHelper() {
                 onClick={() => {
                   setQuestion('');
                   setResponse(null);
+                  setErrorMessage(null);
                 }}
                 className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors"
               >

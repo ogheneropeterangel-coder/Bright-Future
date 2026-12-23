@@ -23,6 +23,7 @@ import {
 import { Toaster, toast } from 'sonner';
 import { Class } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { getAcademicSessions, computeFeeSummary } from '../../lib/utils';
 import * as XLSX from 'xlsx';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -109,6 +110,13 @@ export default function DebtManagement() {
     }
   }
 
+  function getExpectedFee(record: any, standard: any): number {
+    if (record && (Number(record.total_amount) > 0 || record.status === 'Paid')) {
+      return Number(record.total_amount);
+    }
+    return Number(standard?.amount || 0);
+  }
+
   async function fetchStudents() {
     setLoading(true);
     try {
@@ -116,9 +124,11 @@ export default function DebtManagement() {
         .from('students')
         .select(`
           *,
-          class:classes(class_name),
+          class:classes!class_id(class_name),
           fee_records!left(*)
-        `);
+        `)
+        .neq('status', 'Graduated')
+        .neq('status', 'Withdrawn');
 
       if (selectedClass !== 'all') {
         query = query.eq('class_id', selectedClass);
@@ -134,7 +144,9 @@ export default function DebtManagement() {
     }
   }
 
-  const processedStudents = students.filter(student => {
+  const activeStudents = students.filter(s => !s.status || s.status === 'Active');
+
+  const processedStudents = activeStudents.filter(student => {
     const matchesSearch = `${student.first_name} ${student.last_name} ${student.admission_number}`
       .toLowerCase()
       .includes(searchTerm.toLowerCase());
@@ -146,25 +158,18 @@ export default function DebtManagement() {
     );
 
     const standard = feeStandards.find(s => s.class_id === student.class_id);
-    const expected = standard?.amount || (currentRecord ? Number(currentRecord.total_amount) : 0);
-    const paid = currentRecord ? Number(currentRecord.amount_paid) : 0;
-    const currentBalance = expected - paid;
+    const fee = computeFeeSummary(currentRecord, standard);
 
-    // If filter status is set, check against current term record
     if (filterStatus !== 'all') {
-      const isPaid = expected > 0 && paid >= expected;
-      const isPartial = paid > 0 && paid < expected;
-      const isNotPaid = paid === 0;
-
-      if (filterStatus === 'Not Paid' && !isNotPaid) return false;
-      if (filterStatus === 'Partial' && !isPartial) return false;
-      if (filterStatus === 'Paid' && !isPaid) return false;
+      if (filterStatus === 'Not Paid' && fee.status !== 'Not Paid') return false;
+      if (filterStatus === 'Partial' && fee.status !== 'Partial') return false;
+      if (filterStatus === 'Paid' && !fee.isPaid) return false;
     }
 
-    // A debtor is someone who has a balance in ANY term or specifically the selected term
-    const hasCurrentDebt = currentBalance > 0;
+    const hasCurrentDebt = fee.balance > 0;
     const hasPreviousDebt = student.fee_records?.some((f: any) => 
-      (f.term !== selectedTerm || f.session !== selectedSession) && Number(f.balance) > 0
+      (f.term !== selectedTerm || f.session !== selectedSession) &&
+      computeFeeSummary(f).balance > 0
     );
 
     return hasCurrentDebt || hasPreviousDebt;
@@ -175,19 +180,23 @@ export default function DebtManagement() {
       const currentRecord = s.fee_records?.find((f: any) => 
         f.term === selectedTerm && f.session === selectedSession
       );
+      const standard = feeStandards.find(st => st.class_id === s.class_id);
+      const fee = computeFeeSummary(currentRecord, standard);
       const totalPaid = s.fee_records?.reduce((sum: number, f: any) => sum + Number(f.amount_paid), 0) || 0;
-      const totalBalance = s.fee_records?.reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
       const carriedOver = s.fee_records?.filter((f: any) => f.term !== selectedTerm || f.session !== selectedSession)
-                                     .reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
+        .reduce((sum: number, f: any) => sum + computeFeeSummary(f).balance, 0) || 0;
 
       return {
         'Admission No': s.admission_number,
         'Full Name': `${s.first_name} ${s.last_name}`,
-        'Class': s.class?.class_name,
-        'Term Paid': currentRecord?.amount_paid || 0,
-        'Term Balance': currentRecord?.balance || 0,
+        'Class': s.class?.class_name || 'Unassigned',
+        'Gross Fee': fee.grossTotal,
+        'Waiver': fee.waiverAmount,
+        'Net Payable': fee.netPayable,
+        'Term Paid': fee.amountPaid,
+        'Term Balance': fee.balance,
         'Carried Over Debt': carriedOver,
-        'Total Outstanding': totalBalance,
+        'Total Outstanding': fee.balance + carriedOver,
         'Total Ever Paid': totalPaid
       };
     });
@@ -200,46 +209,38 @@ export default function DebtManagement() {
   };
 
   const totals = React.useMemo(() => {
-    const currentDebtCount = students.filter(s => {
+    const currentDebtCount = activeStudents.filter(s => {
       const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return expected > 0 && (expected - paid) > 0;
+      return computeFeeSummary(record, standard).balance > 0;
     }).length;
 
-    const partialDebtorsCount = students.filter(s => {
+    const partialDebtorsCount = activeStudents.filter(s => {
       const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return expected > 0 && paid > 0 && paid < expected;
+      return computeFeeSummary(record, standard).status === 'Partial';
     }).length;
 
     const stats = processedStudents.reduce((acc, s) => {
       const current = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (current ? Number(current.total_amount) : 0);
-      const paid = current ? Number(current.amount_paid) : 0;
-      const currentBalance = Math.max(0, expected - Number(paid));
+      const fee = computeFeeSummary(current, standard);
 
       const carried = s.fee_records?.filter((f: any) => f.term !== selectedTerm || f.session !== selectedSession)
-                                 .reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
+        .reduce((sum: number, f: any) => sum + computeFeeSummary(f).balance, 0) || 0;
       
       return {
-        currentDebt: acc.currentDebt + currentBalance,
+        currentDebt: acc.currentDebt + fee.balance,
         carriedOver: acc.carriedOver + carried,
-        total: acc.total + currentBalance + carried
+        total: acc.total + fee.balance + carried
       };
     }, { currentDebt: 0, carriedOver: 0, total: 0 });
 
-    const totalStudents = students.length || 1;
-    const fullyPaidCount = students.filter(s => {
+    const totalStudents = activeStudents.length || 1;
+    const fullyPaidCount = activeStudents.filter(s => {
       const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return expected > 0 && paid >= expected;
+      return computeFeeSummary(record, standard).isPaid;
     }).length;
     
     const complianceRating = Math.round((fullyPaidCount / totalStudents) * 100);
@@ -250,7 +251,7 @@ export default function DebtManagement() {
       partialDebtorsCount,
       complianceRating
     };
-  }, [processedStudents, students, selectedTerm, selectedSession, feeStandards]);
+  }, [processedStudents, activeStudents, selectedTerm, selectedSession, feeStandards]);
 
   return (
     <div className="space-y-6">
@@ -375,7 +376,7 @@ export default function DebtManagement() {
             onChange={(e) => setSelectedSession(e.target.value)}
             className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-medium text-sm text-[#1E293B] tabular-nums"
           >
-            {['2023/2024', '2024/2025', '2025/2026', '2026/2027'].map(s => (
+            {getAcademicSessions(settings?.current_session).map(s => (
               <option key={s} value={s}>{s} Session</option>
             ))}
           </select>
@@ -417,17 +418,18 @@ export default function DebtManagement() {
                   f.term === selectedTerm && f.session === selectedSession
                 );
                 const standard = feeStandards.find(s => s.class_id === student.class_id);
-                const expected = standard?.amount || (currentRecord ? Number(currentRecord.total_amount) : 0);
-                const paid = currentRecord ? Number(currentRecord.amount_paid) : 0;
-                const currentBalance = expected - paid;
+                const fee = computeFeeSummary(currentRecord, standard);
+                const expected = fee.netPayable;
+                const paid = fee.amountPaid;
+                const currentBalance = fee.balance;
 
                 const carriedOver = student.fee_records?.filter((f: any) => f.term !== selectedTerm || f.session !== selectedSession)
-                  .reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0;
+                  .reduce((sum: number, f: any) => sum + computeFeeSummary(f).balance, 0) || 0;
 
                 const totalBalance = currentBalance + carriedOver;
 
-                const isPaid = expected > 0 && paid >= expected;
-                const isPartial = paid > 0 && paid < expected;
+                const isPaid = fee.isPaid;
+                const isPartial = fee.status === 'Partial';
 
                 return (
                   <tr
@@ -462,8 +464,11 @@ export default function DebtManagement() {
                       </div>
                     </td>
                     <td className="px-6 py-3.5 text-center tabular-nums">
-                      <p className="text-xs text-slate-500">Expected: ₦{expected.toLocaleString()}</p>
-                      <p className="text-xs font-semibold text-rose-600">₦{(expected - paid).toLocaleString()} due</p>
+                      <p className="text-xs text-slate-500">
+                        Payable: ₦{expected.toLocaleString()}
+                        {fee.waiverAmount > 0 && <span className="text-[#1B4FD8]"> (-₦{fee.waiverAmount.toLocaleString()})</span>}
+                      </p>
+                      <p className="text-xs font-semibold text-rose-600">₦{currentBalance.toLocaleString()} due</p>
                     </td>
                     <td className="px-6 py-3.5 text-center tabular-nums">
                       <span className={`text-xs font-semibold py-1 px-2.5 rounded-md ${
@@ -580,7 +585,7 @@ export default function DebtManagement() {
                               </div>
                             </div>
                             <div className="text-right text-xs text-slate-500">
-                              <p className="font-mono">REC: {tx.receipt_number}</p>
+                              <p className="font-mono">REC: {tx.receipt_number || `REC-${String(tx.id).padStart(5, '0')}`}</p>
                               {tx.cashier && (
                                 <p>by {tx.cashier.name}</p>
                               )}
@@ -601,7 +606,7 @@ export default function DebtManagement() {
                 <div>
                   <p className="text-xs font-medium text-slate-500">Total Cumulative Debt</p>
                   <p className="text-xl font-bold text-rose-700">
-                    ₦{(selectedStudent?.fee_records?.reduce((sum: number, f: any) => sum + Number(f.balance), 0) || 0).toLocaleString()}
+                    ₦{(selectedStudent?.fee_records?.reduce((sum: number, f: any) => sum + computeFeeSummary(f).balance, 0) || 0).toLocaleString()}
                   </p>
                 </div>
                 <button

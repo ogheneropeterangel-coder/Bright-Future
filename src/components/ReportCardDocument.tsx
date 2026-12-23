@@ -1,5 +1,7 @@
-import React from 'react';
-import { GraduationCap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { GraduationCap, ShieldCheck } from 'lucide-react';
+import QRCode from 'qrcode';
+import { buildVerifyReportUrl } from '../lib/reportCardPdf';
 
 export interface ReportResultRow {
   subject_id?: number;
@@ -70,6 +72,9 @@ const AFFECTIVE_ITEMS = [
   { key: 'leadership', label: '16. Sense of leadership' },
   { key: 'respect', label: '17. Respect' },
   { key: 'industry', label: '18. Industry' },
+  { key: 'relationship_with_others', label: '19. Relationship with others' },
+  { key: 'emotional_stability', label: '20. Emotional stability' },
+  { key: 'health', label: '21. Health' },
 ];
 
 const PSYCHOMOTOR_ITEMS = [
@@ -131,8 +136,27 @@ export const ReportCardDocument: React.FC<ReportCardDocumentProps> = ({
   psychomotor,
   getRemark = defaultGetRemark,
 }) => {
-  const leftAffective = AFFECTIVE_ITEMS.slice(0, 9);
-  const rightAffective = AFFECTIVE_ITEMS.slice(9, 18);
+  const leftAffective = AFFECTIVE_ITEMS.slice(0, 11);
+  const rightAffective = AFFECTIVE_ITEMS.slice(11, 21);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    let active = true;
+    if (!admissionNumber) return;
+    const verifyUrl = buildVerifyReportUrl(
+      admissionNumber,
+      activeReport === 'annual' ? 'Annual' : term,
+      session
+    );
+    QRCode.toDataURL(verifyUrl, { width: 140, margin: 1 })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [admissionNumber, term, session, activeReport]);
 
   return (
     <div
@@ -489,7 +513,7 @@ export const ReportCardDocument: React.FC<ReportCardDocumentProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-6 pt-6 border-t border-slate-200 items-end text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 pt-6 border-t border-slate-200 items-end text-center">
             <div className="space-y-1.5">
               <div className="h-10" />
               <div className="border-b border-slate-800 w-36 mx-auto" />
@@ -512,6 +536,20 @@ export const ReportCardDocument: React.FC<ReportCardDocumentProps> = ({
               </div>
               <div className="border-b border-slate-800 w-36 mx-auto" />
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Principal / Headmaster</p>
+            </div>
+
+            <div className="flex flex-col items-center justify-end space-y-1">
+              {qrDataUrl ? (
+                <div className="p-1.5 bg-white border border-slate-200 rounded-lg inline-flex flex-col items-center">
+                  <img src={qrDataUrl} alt="Verify Report Card QR" className="w-16 h-16 object-contain" />
+                  <span className="mt-1 inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#1B4FD8]">
+                    <ShieldCheck className="w-2.5 h-2.5" />
+                    Scan to Verify
+                  </span>
+                </div>
+              ) : (
+                <div className="h-16" />
+              )}
             </div>
           </div>
         </footer>

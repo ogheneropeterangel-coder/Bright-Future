@@ -15,11 +15,13 @@ import {
   FileCheck2
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import { useLocation } from 'react-router-dom';
 
 type Tab = 'academic' | 'psychomotor';
 
 export default function Scores() {
   const { profile } = useAuth();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<Tab>('academic');
   const [classes, setClasses] = useState<Class[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -112,9 +114,14 @@ export default function Scores() {
       if (classesRes.error) throw classesRes.error;
       if (settingsRes.error && settingsRes.error.code !== 'PGRST116') throw settingsRes.error;
 
-      console.log('Scores: Classes fetched:', classesRes.data?.length);
-      setClasses(classesRes.data || []);
+      const loadedClasses = classesRes.data || [];
+      setClasses(loadedClasses);
       setSettings(settingsRes.data);
+
+      const navClassId = (location.state as any)?.classId;
+      if (navClassId && loadedClasses.some(c => c.id.toString() === navClassId.toString())) {
+        setFilters(prev => ({ ...prev, class_id: navClassId.toString(), subject_id: '' }));
+      }
     } catch (error: any) {
       console.error('Scores: Error in fetchInitialData:', error);
       toast.error(error.message);
@@ -180,11 +187,8 @@ export default function Scores() {
           }
         }
 
-        // Fallback 2: If still no subjects, fetch ALL subjects as last resort
         if (finalSubjects.length === 0) {
-          console.log('Scores: Still no subjects, fetching all subjects as last resort');
-          const { data: allSubjectsData } = await supabase.from('subjects').select('*').order('subject_name');
-          finalSubjects = allSubjectsData || [];
+          toast.info('No subjects assigned to your profile for this class.');
         }
       } else {
         // Admin sees all subjects in the class
@@ -229,11 +233,13 @@ export default function Scores() {
       // Removed restrictive teacher_id filtering to allow teachers to see all students in the selected class
       // matching the admin behavior as requested.
 
-      const { data: studentsData, error: studentsError } = await query;
+      const { data: rawStudentsData, error: studentsError } = await query;
 
       if (studentsError) throw studentsError;
 
-      console.log('Scores: Students fetched:', studentsData?.length);
+      const studentsData = (rawStudentsData || []).filter(
+        (s: Student) => !s.status || s.status === 'Active'
+      );
       
       if (activeTab === 'academic') {
         console.log('Scores: Fetching academic results for term:', settings?.current_term);
@@ -758,8 +764,8 @@ export default function Scores() {
                             min={0}
                             value={s.assgnt1 || 0}
                             onChange={(e) => {
-                              const val = Math.min(5, Math.max(0, parseInt(e.target.value) || 0));
-                              setScores({ ...scores, [student.id]: { ...s, assgnt1: val } });
+                              const val = Math.min(5, Math.max(0, parseInt(e.target.value, 10) || 0));
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), assgnt1: val } }));
                             }}
                             className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
                           />
@@ -771,8 +777,8 @@ export default function Scores() {
                             min={0}
                             value={s.assgnt2 || 0}
                             onChange={(e) => {
-                              const val = Math.min(5, Math.max(0, parseInt(e.target.value) || 0));
-                              setScores({ ...scores, [student.id]: { ...s, assgnt2: val } });
+                              const val = Math.min(5, Math.max(0, parseInt(e.target.value, 10) || 0));
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), assgnt2: val } }));
                             }}
                             className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
                           />
@@ -784,8 +790,8 @@ export default function Scores() {
                             min={0}
                             value={s.ca1 || 0}
                             onChange={(e) => {
-                              const val = Math.min(15, Math.max(0, parseInt(e.target.value) || 0));
-                              setScores({ ...scores, [student.id]: { ...s, ca1: val } });
+                              const val = Math.min(15, Math.max(0, parseInt(e.target.value, 10) || 0));
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), ca1: val } }));
                             }}
                             className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
                           />
@@ -797,8 +803,8 @@ export default function Scores() {
                             min={0}
                             value={s.ca2 || 0}
                             onChange={(e) => {
-                              const val = Math.min(15, Math.max(0, parseInt(e.target.value) || 0));
-                              setScores({ ...scores, [student.id]: { ...s, ca2: val } });
+                              const val = Math.min(15, Math.max(0, parseInt(e.target.value, 10) || 0));
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), ca2: val } }));
                             }}
                             className="w-14 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
                           />
@@ -810,8 +816,8 @@ export default function Scores() {
                             min={0}
                             value={s.exam || 0}
                             onChange={(e) => {
-                              const val = Math.min(60, Math.max(0, parseInt(e.target.value) || 0));
-                              setScores({ ...scores, [student.id]: { ...s, exam: val } });
+                              const val = Math.min(60, Math.max(0, parseInt(e.target.value, 10) || 0));
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), exam: val } }));
                             }}
                             className="w-16 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-semibold text-sm text-center tabular-nums"
                           />
@@ -830,7 +836,10 @@ export default function Scores() {
                           <input
                             type="text"
                             value={s.teacher_comment || ''}
-                            onChange={(e) => setScores({ ...scores, [student.id]: { ...s, teacher_comment: e.target.value } })}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), teacher_comment: val } }));
+                            }}
                             placeholder={rowTotal > 0 ? getAutoSubjectComment(rowTotal) : 'e.g. V. Good'}
                             className="w-32 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-xs"
                           />
@@ -839,7 +848,10 @@ export default function Scores() {
                           <input
                             type="text"
                             value={s.teacher_sign || ''}
-                            onChange={(e) => setScores({ ...scores, [student.id]: { ...s, teacher_sign: e.target.value } })}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setScores(prev => ({ ...prev, [student.id]: { ...(prev[student.id] || s), teacher_sign: val } }));
+                            }}
                             placeholder="Initials"
                             className="w-20 px-2 py-1.5 bg-white border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none text-xs text-center font-medium"
                           />
@@ -874,17 +886,25 @@ export default function Scores() {
                         <label className="text-xs font-semibold text-slate-500">Attendance:</label>
                         <input 
                           type="number" 
+                          min={0}
                           placeholder="Present"
                           value={psychomotor[student.id]?.days_present || ''}
-                          onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], days_present: parseInt(e.target.value)}})}
+                          onChange={(e) => {
+                            const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                            setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], days_present: val } }));
+                          }}
                           className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-center tabular-nums focus:border-[#1B4FD8] outline-none"
                         />
                         <span className="text-slate-400 text-xs">/</span>
                         <input 
                           type="number" 
+                          min={0}
                           placeholder="Total"
                           value={psychomotor[student.id]?.total_days || ''}
-                          onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], total_days: parseInt(e.target.value)}})}
+                          onChange={(e) => {
+                            const val = Math.max(0, parseInt(e.target.value, 10) || 0);
+                            setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], total_days: val } }));
+                          }}
                           className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white text-center tabular-nums focus:border-[#1B4FD8] outline-none"
                         />
                       </div>
@@ -912,7 +932,10 @@ export default function Scores() {
                             <label className="text-xs text-slate-600">{skill.label}</label>
                             <select 
                               value={psychomotor[student.id]?.[skill.key] || 0}
-                              onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], [skill.key]: parseInt(e.target.value)}})}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10) || 0;
+                                setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], [skill.key]: val } }));
+                              }}
                               className="text-xs border border-slate-200 rounded px-1 py-0.5 bg-white"
                             >
                               {[0,1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
@@ -954,7 +977,10 @@ export default function Scores() {
                             <label className="text-xs text-slate-600">{skill.label}</label>
                             <select 
                               value={psychomotor[student.id]?.[skill.key] || 0}
-                              onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], [skill.key]: parseInt(e.target.value)}})}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value, 10) || 0;
+                                setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], [skill.key]: val } }));
+                              }}
                               className="text-xs border border-slate-200 rounded-md px-1.5 py-0.5 bg-white tabular-nums focus:border-[#1B4FD8] outline-none"
                             >
                               {[0,1,2,3,4,5].map(v => <option key={v} value={v}>{v}</option>)}
@@ -974,7 +1000,10 @@ export default function Scores() {
                             <label className="block text-[11px] font-semibold text-slate-500 mb-1">Teacher's Remark</label>
                             <textarea 
                               value={psychomotor[student.id]?.teacher_remark || ''}
-                              onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], teacher_remark: e.target.value}})}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], teacher_remark: val } }));
+                              }}
                               className="w-full h-24 p-2.5 text-xs border border-slate-200 rounded-lg bg-white outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
                               placeholder="Enter behavioral remark..."
                             />
@@ -984,7 +1013,10 @@ export default function Scores() {
                               <label className="block text-[11px] font-semibold text-slate-500 mb-1">Principal's Remark</label>
                               <textarea 
                                 value={psychomotor[student.id]?.principal_remark || ''}
-                                onChange={(e) => setPsychomotor({...psychomotor, [student.id]: {...psychomotor[student.id], principal_remark: e.target.value}})}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setPsychomotor(prev => ({ ...prev, [student.id]: { ...prev[student.id], principal_remark: val } }));
+                                }}
                                 className="w-full h-24 p-2.5 text-xs border border-slate-200 rounded-lg bg-white outline-none focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15"
                                 placeholder="Enter principal's remark..."
                               />

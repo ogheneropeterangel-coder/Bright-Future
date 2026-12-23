@@ -21,6 +21,7 @@ import {
 import { Toaster, toast } from 'sonner';
 import { Class } from '../../types';
 import { useAuth } from '../../context/AuthContext';
+import { getAcademicSessions, computeFeeSummary } from '../../lib/utils';
 import * as XLSX from 'xlsx';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -79,7 +80,7 @@ export default function FeeStatusChecker() {
         .from('students')
         .select(`
           *,
-          class:classes(class_name),
+          class:classes!class_id(class_name),
           fee_records!left(*)
         `);
 
@@ -126,6 +127,13 @@ export default function FeeStatusChecker() {
     }
   }
 
+  function getExpectedFee(record: any, standard: any): number {
+    if (record && (Number(record.total_amount) > 0 || record.status === 'Paid')) {
+      return Number(record.total_amount);
+    }
+    return Number(standard?.amount || 0);
+  }
+
   const processedStudents = students.filter(student => {
     const isActive = !student.status || student.status === 'Active';
     if (!isActive) return false;
@@ -140,14 +148,11 @@ export default function FeeStatusChecker() {
     
     if (!matchesSearch) return false;
     
-    const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-    const paid = record ? Number(record.amount_paid) : 0;
-    const isPaid = expected > 0 && paid >= expected;
-    const isPartial = paid > 0 && paid < expected;
-    const isOwing = isPartial || paid === 0;
+    const fee = computeFeeSummary(record, standard);
+    const isOwing = !fee.isPaid;
 
-    if (filterType === 'paid') return isPaid;
-    if (filterType === 'partial') return isPartial;
+    if (filterType === 'paid') return fee.isPaid;
+    if (filterType === 'partial') return fee.status === 'Partial';
     if (filterType === 'owing') return isOwing; 
     return true;
   });
@@ -157,12 +162,19 @@ export default function FeeStatusChecker() {
       const record = s.fee_records?.find((f: any) => 
         f.term === selectedTerm && f.session === selectedSession
       );
+      const standard = feeStandards.find(st => st.class_id === s.class_id);
+      const fee = computeFeeSummary(record, standard);
       return {
         'Admission No': s.admission_number,
         'First Name': s.first_name,
         'Last Name': s.last_name,
         'Class': s.class?.class_name,
-        'Payment Status': record?.status || 'Owing',
+        'Gross Fee': fee.grossTotal,
+        'Waiver': fee.waiverAmount,
+        'Net Payable': fee.netPayable,
+        'Paid': fee.amountPaid,
+        'Balance': fee.balance,
+        'Payment Status': fee.status,
         'Result Visibility': record?.results_locked === false ? 'Visible' : 'Restricted',
         'Last Updated': record ? new Date(record.updated_at).toLocaleDateString() : 'N/A'
       };
@@ -171,37 +183,25 @@ export default function FeeStatusChecker() {
     const ws = XLSX.utils.json_to_sheet(data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Fee Status");
-    XLSX.writeFile(wb, `Fee_Status_${settings?.current_term}_${settings?.current_session}.xlsx`);
+    XLSX.writeFile(wb, `Fee_Status_${selectedTerm}_${selectedSession}.xlsx`);
     toast.success('Fee status report exported');
   };
 
   const totals = {
     paid: processedStudents.filter(s => {
-      const record = s.fee_records?.find((f: any) => 
-        f.term === selectedTerm && f.session === selectedSession
-      );
+      const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return expected > 0 && paid >= expected;
+      return computeFeeSummary(record, standard).isPaid;
     }).length,
     partial: processedStudents.filter(s => {
-      const record = s.fee_records?.find((f: any) => 
-        f.term === selectedTerm && f.session === selectedSession
-      );
+      const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return paid > 0 && paid < expected;
+      return computeFeeSummary(record, standard).status === 'Partial';
     }).length,
     notPaid: processedStudents.filter(s => {
-      const record = s.fee_records?.find((f: any) => 
-        f.term === selectedTerm && f.session === selectedSession
-      );
+      const record = s.fee_records?.find((f: any) => f.term === selectedTerm && f.session === selectedSession);
       const standard = feeStandards.find(st => st.class_id === s.class_id);
-      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-      const paid = record ? Number(record.amount_paid) : 0;
-      return paid === 0;
+      return computeFeeSummary(record, standard).status === 'Not Paid';
     }).length
   };
 
@@ -223,7 +223,7 @@ export default function FeeStatusChecker() {
               onChange={(e) => setSelectedSession(e.target.value)}
               className="px-3 py-1.5 bg-transparent border-none outline-none text-xs font-semibold text-[#1E293B] tabular-nums"
             >
-              {['2024/2025', '2025/2026', '2026/2027'].map(s => (
+              {getAcademicSessions(settings?.current_session).map(s => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
@@ -341,19 +341,20 @@ export default function FeeStatusChecker() {
                   f.term === selectedTerm && f.session === selectedSession
                 );
                 const standard = feeStandards.find(s => s.class_id === student.class_id);
+                const fee = computeFeeSummary(record, standard);
 
-                const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-                const paid = record ? Number(record.amount_paid) : 0;
-                const currentBalance = expected - paid;
+                const expected = fee.netPayable;
+                const paid = fee.amountPaid;
+                const currentBalance = fee.balance;
 
-                const isPaid = expected > 0 && paid >= expected;
-                const isPartial = paid > 0 && paid < expected;
+                const isPaid = fee.isPaid;
+                const isPartial = fee.status === 'Partial';
 
                 const totalDebt = (student.fee_records || []).reduce((sum: number, r: any) => {
                   if (r.term === selectedTerm && r.session === selectedSession) {
-                    return sum + Math.max(0, currentBalance);
+                    return sum + currentBalance;
                   }
-                  return sum + Math.max(0, Number(r.total_amount) - Number(r.amount_paid));
+                  return sum + computeFeeSummary(r).balance;
                 }, 0);
 
                 const isLocked = record ? record.results_locked : true;
@@ -499,7 +500,9 @@ export default function FeeStatusChecker() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <CreditCard className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span className="font-mono tabular-nums truncate">REC: {tx.receipt_number}</span>
+                                <span className="font-mono tabular-nums truncate">
+                                  REC: {tx.receipt_number || `REC-${String(tx.id).padStart(5, '0')}`}
+                                </span>
                               </div>
                               {tx.cashier && (
                                 <div className="flex items-center gap-1.5">
@@ -518,25 +521,43 @@ export default function FeeStatusChecker() {
                         f.term === selectedTerm && f.session === selectedSession
                       );
                       const standard = feeStandards.find(s => s.class_id === selectedStudent?.class_id);
-                      const expected = standard?.amount || (record ? Number(record.total_amount) : 0);
-                      const paid = record ? Number(record.amount_paid) : 0;
-                      const balance = expected - paid;
+                      const fee = computeFeeSummary(record, standard);
 
                       return (
-                        <div className="grid grid-cols-3 gap-3 tabular-nums">
-                          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-center">
-                            <p className="text-xs text-slate-500 mb-0.5">Expected (Term)</p>
-                            <p className="text-sm font-bold text-[#1E293B]">{expected > 0 ? `₦${expected.toLocaleString()}` : 'Not Set'}</p>
-                          </div>
-                          <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 text-center">
-                            <p className="text-xs text-[#16A34A] mb-0.5">Paid (Term)</p>
-                            <p className="text-sm font-bold text-[#16A34A]">₦{paid.toLocaleString()}</p>
-                          </div>
-                          <div className={`p-3.5 rounded-xl border text-center ${balance > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
-                            <p className={`text-xs mb-0.5 ${balance > 0 ? 'text-rose-700' : 'text-slate-500'}`}>Balance (Term)</p>
-                            <p className={`text-sm font-bold ${balance > 0 ? 'text-rose-700' : 'text-[#16A34A]'}`}>
-                              {balance > 0 ? `₦${balance.toLocaleString()}` : expected > 0 ? 'Fully Paid' : 'Settled'}
-                            </p>
+                        <div className="space-y-3 tabular-nums">
+                          {fee.items.length > 0 && (
+                            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5 text-xs">
+                              <p className="font-semibold text-slate-600 uppercase tracking-wider text-[10px]">Fee Breakdown</p>
+                              {fee.items.map((it, idx) => (
+                                <div key={idx} className="flex justify-between">
+                                  <span className="text-slate-600">{it.name}</span>
+                                  <span className="font-mono font-semibold text-[#1E293B]">₦{it.amount.toLocaleString()}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <div className="grid grid-cols-3 gap-3">
+                            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-center">
+                              <p className="text-xs text-slate-500 mb-0.5">Net Payable (Term)</p>
+                              <p className="text-sm font-bold text-[#1E293B]">
+                                {fee.netPayable > 0 || fee.waiverAmount > 0 ? `₦${fee.netPayable.toLocaleString()}` : 'Not Set'}
+                              </p>
+                              {fee.waiverAmount > 0 && (
+                                <p className="text-[10px] text-[#1B4FD8] font-medium mt-0.5">
+                                  Waived ₦{fee.waiverAmount.toLocaleString()}
+                                </p>
+                              )}
+                            </div>
+                            <div className="p-3.5 bg-emerald-50 rounded-xl border border-emerald-200 text-center">
+                              <p className="text-xs text-[#16A34A] mb-0.5">Paid (Term)</p>
+                              <p className="text-sm font-bold text-[#16A34A]">₦{fee.amountPaid.toLocaleString()}</p>
+                            </div>
+                            <div className={`p-3.5 rounded-xl border text-center ${fee.balance > 0 ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'}`}>
+                              <p className={`text-xs mb-0.5 ${fee.balance > 0 ? 'text-rose-700' : 'text-slate-500'}`}>Balance (Term)</p>
+                              <p className={`text-sm font-bold ${fee.balance > 0 ? 'text-rose-700' : 'text-[#16A34A]'}`}>
+                                {fee.balance > 0 ? `₦${fee.balance.toLocaleString()}` : fee.isPaid ? 'Fully Paid' : 'Settled'}
+                              </p>
+                            </div>
                           </div>
                         </div>
                       );
@@ -558,15 +579,13 @@ export default function FeeStatusChecker() {
                           f.term === selectedTerm && f.session === selectedSession
                         );
                         const standard = feeStandards.find(s => s.class_id === selectedStudent?.class_id);
-                        const currentExpected = standard?.amount || (currentRecord ? Number(currentRecord.total_amount) : 0);
-                        const currentPaid = currentRecord ? Number(currentRecord.amount_paid) : 0;
-                        const currentTermBalance = Math.max(0, currentExpected - currentPaid);
+                        const currentTermBalance = computeFeeSummary(currentRecord, standard).balance;
 
                         const totalDebt = (selectedStudent?.fee_records || []).reduce((sum: number, r: any) => {
                           if (r.term === selectedTerm && r.session === selectedSession) {
                             return sum + currentTermBalance;
                           }
-                          return sum + Math.max(0, Number(r.total_amount) - Number(r.amount_paid));
+                          return sum + computeFeeSummary(r).balance;
                         }, 0) || currentTermBalance;
 
                         return (

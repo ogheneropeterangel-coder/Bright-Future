@@ -11,6 +11,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardSkeleton } from '../../components/ui/LoadingStates';
+import { computeFeeSummary } from '../../lib/utils';
 
 export default function CashierDashboard() {
   const { profile, settings } = useAuth();
@@ -27,10 +28,13 @@ export default function CashierDashboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchStats();
+    if (settings) {
+      fetchStats();
+    }
   }, [settings]);
 
   async function fetchStats() {
+    if (!settings) return;
     try {
       setLoading(true);
       const [
@@ -39,54 +43,56 @@ export default function CashierDashboard() {
         { data: classes },
         { data: standards }
       ] = await Promise.all([
-        supabase.from('students').select('id, first_name, last_name, class_id'),
-        supabase.from('fee_records').select('*').eq('term', settings?.current_term).eq('session', settings?.current_session),
+        supabase
+          .from('students')
+          .select('id, first_name, last_name, class_id, status')
+          .neq('status', 'Graduated')
+          .neq('status', 'Withdrawn'),
+        supabase.from('fee_records').select('*').eq('term', settings.current_term).eq('session', settings.current_session),
         supabase.from('classes').select('id, class_name, students!class_id(count)'),
-        supabase.from('fee_standards').select('*').eq('term', settings?.current_term).eq('session', settings?.current_session)
+        supabase.from('fee_standards').select('*').eq('term', settings.current_term).eq('session', settings.current_session)
       ]);
 
-      const totalStudentsCount = students?.length || 0;
+      const activeStudents = (students || []).filter(s => !s.status || s.status === 'Active');
+      const totalStudentsCount = activeStudents.length;
       let paidCount = 0;
       let partialCount = 0;
       let notPaidCount = 0;
       let collected = 0;
       let expected = 0;
+      let debt = 0;
       const outstandingList: any[] = [];
 
-      students?.forEach(s => {
+      activeStudents.forEach(s => {
         const record = fees?.find(f => f.student_id === s.id);
         const standard = standards?.find(st => st.class_id === s.class_id);
-        const classExpected = standard?.amount || (record ? Number(record.total_amount) : 0);
-        const classPaid = record ? Number(record.amount_paid) : 0;
-        const balance = classExpected - classPaid;
+        const fee = computeFeeSummary(record, standard);
 
-        collected += classPaid;
-        expected += classExpected;
+        collected += fee.amountPaid;
+        expected += fee.netPayable;
+        debt += fee.balance;
 
-        if (classExpected > 0) {
-          if (classPaid >= classExpected) paidCount++;
-          else if (classPaid > 0) partialCount++;
-          else notPaidCount++;
-        } else if (classPaid > 0) {
+        if (fee.isPaid) {
           paidCount++;
+        } else if (fee.status === 'Partial') {
+          partialCount++;
         } else {
           notPaidCount++;
         }
 
-        if (balance > 0) {
+        if (fee.balance > 0) {
           const clr = classes?.find(c => c.id === s.class_id);
           outstandingList.push({
             id: s.id,
             name: `${s.first_name} ${s.last_name}`,
             class: clr?.class_name || 'Unknown',
-            balance,
-            status: classPaid > 0 ? 'Partial' : 'Not Paid'
+            balance: fee.balance,
+            status: fee.status
           });
         }
       });
 
       setOutstandingStudents(outstandingList.sort((a, b) => b.balance - a.balance).slice(0, 6));
-      const debt = expected - collected;
 
       setStats({
         totalStudents: totalStudentsCount,

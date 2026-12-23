@@ -1,13 +1,16 @@
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Settings as SettingsIcon } from 'lucide-react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { Layout } from './components/Layout';
 import { DashboardSkeleton } from './components/ui/LoadingStates';
+import { getHomeRoute } from './lib/utils';
+import { Role } from './types';
 
-// Auth Pages
+// Auth & Verification Pages
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
+const VerifyReport = lazy(() => import('./pages/VerifyReport'));
 
 // Admin Pages
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
@@ -26,6 +29,10 @@ const Transcript = lazy(() => import('./pages/admin/Transcript'));
 const FeeStatusChecker = lazy(() => import('./pages/admin/FeeStatusChecker'));
 const FeeStandards = lazy(() => import('./pages/admin/FeeStandards'));
 const SettingsPage = lazy(() => import('./pages/admin/Settings'));
+const AuditLogs = lazy(() => import('./pages/admin/AuditLogs'));
+
+// Shared Academic Modules
+const Assignments = lazy(() => import('./pages/shared/Assignments'));
 
 // Cashier Pages
 const CashierDashboard = lazy(() => import('./pages/cashier/Dashboard'));
@@ -37,11 +44,54 @@ const TeacherDashboard = lazy(() => import('./pages/teacher/Dashboard'));
 const Scores = lazy(() => import('./pages/teacher/Scores'));
 const TeacherAttendance = lazy(() => import('./pages/teacher/Attendance'));
 
-// Student Pages
+// Student & Parent Pages
 const StudentDashboard = lazy(() => import('./pages/student/Dashboard'));
+const ParentDashboard = lazy(() => import('./pages/parent/Dashboard'));
 
 // Exam Officer Pages
 const ExamOfficerDashboard = lazy(() => import('./pages/exam_officer/Dashboard'));
+
+function RequireRole({
+  allowedRoles,
+  children,
+}: {
+  allowedRoles: Role[];
+  children: React.ReactElement;
+}) {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return <DashboardSkeleton />;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!profile) {
+    return <DashboardSkeleton />;
+  }
+
+  if (!allowedRoles.includes(profile.role)) {
+    return <Navigate to={getHomeRoute(profile.role)} replace />;
+  }
+
+  return children;
+}
+
+function RoleRedirect() {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return <DashboardSkeleton />;
+  }
+
+  if (!user || !profile) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Navigate to={getHomeRoute(profile.role)} replace />;
+}
 
 export default function App() {
   const isConfigured = (import.meta as any).env.VITE_SUPABASE_URL && (import.meta as any).env.VITE_SUPABASE_ANON_KEY;
@@ -85,49 +135,58 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/verify-report" element={<VerifyReport />} />
             
             <Route element={<Layout />}>
               {/* Admin Routes */}
-              <Route path="/admin" element={<AdminDashboard />} />
-              <Route path="/admin/students" element={<Students />} />
-              <Route path="/admin/graduation" element={<Graduation />} />
-              <Route path="/admin/alumni" element={<Alumni />} />
-              <Route path="/admin/teachers" element={<Teachers />} />
-              <Route path="/admin/classes" element={<Classes />} />
-              <Route path="/admin/subjects" element={<Subjects />} />
-              <Route path="/admin/results" element={<Results />} />
-              <Route path="/admin/attendance" element={<Attendance />} />
-              <Route path="/admin/idcards" element={<IDCards />} />
-              <Route path="/admin/transcript" element={<Transcript />} />
-              <Route path="/admin/permits" element={<ExamPermits />} />
-              <Route path="/admin/promotion" element={<Promotion />} />
-              <Route path="/admin/scores" element={<Scores />} />
-              <Route path="/admin/fees" element={<FeeStatusChecker />} />
-              <Route path="/admin/fee-standards" element={<FeeStandards />} />
-              <Route path="/admin/settings" element={<SettingsPage />} />
+              <Route path="/admin" element={<RequireRole allowedRoles={['admin']}><AdminDashboard /></RequireRole>} />
+              <Route path="/admin/students" element={<RequireRole allowedRoles={['admin']}><Students /></RequireRole>} />
+              <Route path="/admin/graduation" element={<RequireRole allowedRoles={['admin']}><Graduation /></RequireRole>} />
+              <Route path="/admin/alumni" element={<RequireRole allowedRoles={['admin']}><Alumni /></RequireRole>} />
+              <Route path="/admin/fees" element={<RequireRole allowedRoles={['admin']}><FeeStatusChecker /></RequireRole>} />
+              <Route path="/admin/fee-standards" element={<RequireRole allowedRoles={['admin']}><FeeStandards /></RequireRole>} />
+              <Route path="/admin/settings" element={<RequireRole allowedRoles={['admin']}><SettingsPage /></RequireRole>} />
+              <Route path="/admin/audit-logs" element={<RequireRole allowedRoles={['admin']}><AuditLogs /></RequireRole>} />
+
+              {/* Shared Admin & Exam Officer Routes */}
+              <Route path="/admin/teachers" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Teachers /></RequireRole>} />
+              <Route path="/admin/classes" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Classes /></RequireRole>} />
+              <Route path="/admin/subjects" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Subjects /></RequireRole>} />
+              <Route path="/admin/results" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Results /></RequireRole>} />
+              <Route path="/admin/attendance" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Attendance /></RequireRole>} />
+              <Route path="/admin/assignments" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Assignments /></RequireRole>} />
+              <Route path="/admin/idcards" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><IDCards /></RequireRole>} />
+              <Route path="/admin/transcript" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Transcript /></RequireRole>} />
+              <Route path="/admin/permits" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><ExamPermits /></RequireRole>} />
+              <Route path="/admin/promotion" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Promotion /></RequireRole>} />
+              <Route path="/admin/scores" element={<RequireRole allowedRoles={['admin', 'exam_officer']}><Scores /></RequireRole>} />
 
               {/* Cashier Routes */}
-              <Route path="/cashier" element={<CashierDashboard />} />
-              <Route path="/cashier/fees" element={<FeeManagement />} />
-              <Route path="/cashier/debt" element={<DebtManagement />} />
-              <Route path="/cashier/fee-standards" element={<FeeStandards />} />
-              <Route path="/cashier/students" element={<Students />} />
+              <Route path="/cashier" element={<RequireRole allowedRoles={['cashier', 'admin']}><CashierDashboard /></RequireRole>} />
+              <Route path="/cashier/fees" element={<RequireRole allowedRoles={['cashier', 'admin']}><FeeManagement /></RequireRole>} />
+              <Route path="/cashier/debt" element={<RequireRole allowedRoles={['cashier', 'admin']}><DebtManagement /></RequireRole>} />
+              <Route path="/cashier/fee-standards" element={<RequireRole allowedRoles={['cashier', 'admin']}><FeeStandards /></RequireRole>} />
+              <Route path="/cashier/students" element={<RequireRole allowedRoles={['cashier', 'admin']}><Students /></RequireRole>} />
 
               {/* Teacher Routes */}
-              <Route path="/teacher" element={<TeacherDashboard />} />
-              <Route path="/teacher/attendance" element={<TeacherAttendance />} />
-              <Route path="/teacher/scores" element={<Scores />} />
-              <Route path="/teacher/students" element={<Students />} />
-              <Route path="/teacher/results" element={<Results />} />
+              <Route path="/teacher" element={<RequireRole allowedRoles={['teacher', 'admin']}><TeacherDashboard /></RequireRole>} />
+              <Route path="/teacher/attendance" element={<RequireRole allowedRoles={['teacher', 'admin']}><TeacherAttendance /></RequireRole>} />
+              <Route path="/teacher/assignments" element={<RequireRole allowedRoles={['teacher', 'admin']}><Assignments /></RequireRole>} />
+              <Route path="/teacher/scores" element={<RequireRole allowedRoles={['teacher', 'admin']}><Scores /></RequireRole>} />
+              <Route path="/teacher/students" element={<RequireRole allowedRoles={['teacher', 'admin']}><Students /></RequireRole>} />
+              <Route path="/teacher/results" element={<RequireRole allowedRoles={['teacher', 'admin']}><Results /></RequireRole>} />
 
-              {/* Student Routes */}
-              <Route path="/student" element={<StudentDashboard />} />
+              {/* Student & Parent Routes */}
+              <Route path="/student" element={<RequireRole allowedRoles={['student', 'admin']}><StudentDashboard /></RequireRole>} />
+              <Route path="/student/assignments" element={<RequireRole allowedRoles={['student', 'admin']}><Assignments /></RequireRole>} />
+              <Route path="/parent" element={<RequireRole allowedRoles={['parent', 'admin']}><ParentDashboard /></RequireRole>} />
 
               {/* Exam Officer Routes */}
-              <Route path="/exam_officer" element={<ExamOfficerDashboard />} />
+              <Route path="/exam_officer" element={<RequireRole allowedRoles={['exam_officer', 'admin']}><ExamOfficerDashboard /></RequireRole>} />
             </Route>
 
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/" element={<RoleRedirect />} />
+            <Route path="*" element={<RoleRedirect />} />
           </Routes>
         </Suspense>
       </BrowserRouter>

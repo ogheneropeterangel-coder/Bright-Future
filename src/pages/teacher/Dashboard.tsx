@@ -50,17 +50,17 @@ export default function TeacherDashboard() {
           { data: pivotClasses },
           { data: studentClasses },
           { data: teacherSubjectsData },
-          { data: allSubjectsData },
           { data: teacherSubjectsStats },
-          { data: annData }
+          { data: annData },
+          { data: settingsData }
         ] = await Promise.all([
           supabase.from('classes').select('id, class_name').eq('teacher_id', profile.id),
           supabase.from('teacher_classes').select('class_id, classes!class_id(id, class_name)').eq('teacher_id', profile.id),
           supabase.from('students').select('class_id, classes!class_id(id, class_name)').eq('teacher_id', profile.id),
           supabase.from('teacher_subjects').select('subject_id').eq('teacher_id', profile.id),
-          supabase.from('subjects').select('*').order('subject_name'),
           supabase.from('teacher_subjects').select('*, subjects(id, subject_name)').eq('teacher_id', profile.id),
-          supabase.from('announcements').select('*').or(`target_role.eq.all,target_role.eq.teacher,sender_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(5)
+          supabase.from('announcements').select('*').or(`target_role.eq.all,target_role.eq.teacher,sender_id.eq.${profile.id}`).order('created_at', { ascending: false }).limit(5),
+          supabase.from('settings').select('*').single()
         ]);
 
         const teacherSubjectIds = teacherSubjectsData?.map(ts => ts.subject_id) || [];
@@ -71,13 +71,17 @@ export default function TeacherDashboard() {
 
         const combinedInitialClasses = [...directData, ...pivotData, ...studentClassData];
 
-        const [subjectClassesData, classSubjectsDataResponse, scoresDataResponse, studentsInClassesResponse] = await Promise.all([
+        const [subjectClassesData, classSubjectsDataResponse, studentsInClassesResponse] = await Promise.all([
           teacherSubjectIds.length > 0
             ? supabase.from('class_subjects').select('class_id, classes!class_id(id, class_name)').in('subject_id', teacherSubjectIds)
             : Promise.resolve({ data: [] }),
           supabase.from('class_subjects').select('*, subjects(id, subject_name)'),
-          supabase.from('results').select('*, students(first_name, last_name), subjects(subject_name)').order('created_at', { ascending: false }).limit(5),
-          supabase.from('students').select('*').order('last_name')
+          supabase
+            .from('students')
+            .select('*')
+            .neq('status', 'Graduated')
+            .neq('status', 'Withdrawn')
+            .order('last_name')
         ]);
 
         const subjectClasses = (subjectClassesData as any).data?.map((cs: any) => cs.classes).filter(Boolean) || [];
@@ -86,14 +90,34 @@ export default function TeacherDashboard() {
         );
         const classIds = allClassData.map(c => c.id);
 
-        const allStudents = (studentsInClassesResponse as any).data || [];
+        let recentScoresFiltered: any[] = [];
+        if (classIds.length > 0) {
+          let scoresQuery = supabase
+            .from('results')
+            .select('*, students(first_name, last_name), subjects(subject_name)')
+            .in('class_id', classIds)
+            .order('created_at', { ascending: false })
+            .limit(5);
+
+          if (settingsData?.current_term) {
+            scoresQuery = scoresQuery.eq('term', settingsData.current_term);
+          }
+          if (settingsData?.current_session) {
+            scoresQuery = scoresQuery.eq('session', settingsData.current_session);
+          }
+
+          const { data: scopedScores } = await scoresQuery;
+          recentScoresFiltered = scopedScores || [];
+        }
+
+        const allStudents = ((studentsInClassesResponse as any).data || []).filter(
+          (s: any) => !s.status || s.status === 'Active'
+        );
         const myStudents = allStudents.filter((s: any) => classIds.includes(s.class_id) || s.teacher_id === profile.id);
-        const recentScoresFiltered = ((scoresDataResponse as any).data || []).filter((s: any) => classIds.includes(s.class_id));
 
         setRecentScores(recentScoresFiltered);
         setAnnouncements(annData || []);
 
-        const allSubjectNames = allSubjectsData?.map(s => s.subject_name) || [];
         const classSubjectsData = (classSubjectsDataResponse as any).data || [];
 
         const details = allClassData.map(cls => {
@@ -127,13 +151,9 @@ export default function TeacherDashboard() {
               })
               .filter(Boolean) || [];
 
-            if (subjectsInThisClass.length === 0) {
-              subjectsInThisClass = teacherAssignedSubjects.length > 0 ? teacherAssignedSubjects : allSubjectNames;
+            if (subjectsInThisClass.length === 0 && teacherAssignedSubjects.length > 0) {
+              subjectsInThisClass = teacherAssignedSubjects;
             }
-          }
-
-          if (subjectsInThisClass.length === 0) {
-            subjectsInThisClass = allSubjectNames;
           }
 
           return {

@@ -1,11 +1,11 @@
-export type Role = 'admin' | 'teacher' | 'student' | 'cashier' | 'exam_officer';
+export type Role = 'admin' | 'teacher' | 'student' | 'cashier' | 'exam_officer' | 'parent';
 
 export interface Announcement {
   id: string;
   title: string;
   content: string;
   sender_id: string;
-  target_role: 'all' | 'teacher' | 'student';
+  target_role: 'all' | 'teacher' | 'student' | 'parent';
   target_class_id?: number | null;
   created_at: string;
 }
@@ -19,12 +19,18 @@ export interface Profile {
   created_at: string;
 }
 
+export interface FeeItem {
+  name: string;
+  amount: number;
+}
+
 export interface FeeStandard {
   id: number;
   class_id: number;
   term: string;
   session: string;
   amount: number;
+  items?: FeeItem[];
   class?: Class;
 }
 
@@ -34,6 +40,9 @@ export interface FeeRecord {
   term: string;
   session: string;
   total_amount: number;
+  waiver_amount?: number;
+  waiver_reason?: string;
+  fee_items?: FeeItem[];
   amount_paid: number;
   balance: number;
   status: 'Paid' | 'Partial' | 'Not Paid';
@@ -95,6 +104,26 @@ export interface Student {
   teacher?: Profile;
 }
 
+export interface ParentStudent {
+  id: number;
+  parent_id: string;
+  student_id: number;
+  relationship: string;
+  created_at: string;
+  parent?: Profile;
+  student?: Student;
+}
+
+export interface StudentEnrollment {
+  id: number;
+  student_id: number;
+  class_id?: number;
+  session: string;
+  term?: string;
+  promoted_at: string;
+  class?: Class;
+}
+
 export interface Result {
   id: number;
   student_id: number;
@@ -144,4 +173,76 @@ export interface Attendance {
   session: string;
   created_at: string;
   student?: Student;
+}
+
+export interface TimetableEntry {
+  id: number;
+  class_id: number;
+  subject_id?: number | null;
+  teacher_id?: string | null;
+  day_of_week: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday';
+  period_number: number;
+  start_time: string;
+  end_time: string;
+  room?: string;
+  custom_label?: string;
+  created_at: string;
+  class?: Class;
+  subject?: Subject;
+  teacher?: Profile;
+}
+
+export interface AssignmentQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  points: number;
+}
+
+export interface Assignment {
+  id: number;
+  class_id: number;
+  subject_id: number;
+  teacher_id?: string;
+  title: string;
+  instructions?: string;
+  assignment_type: 'homework' | 'cbt';
+  questions?: AssignmentQuestion[];
+  max_score: number;
+  due_date?: string;
+  term: string;
+  session: string;
+  is_published: boolean;
+  created_at: string;
+  class?: Class;
+  subject?: Subject;
+  teacher?: Profile;
+}
+
+export interface AssignmentSubmission {
+  id: number;
+  assignment_id: number;
+  student_id: number;
+  response_text?: string;
+  answers?: Record<string, number>;
+  score?: number | null;
+  teacher_feedback?: string;
+  status: 'Submitted' | 'Graded';
+  submitted_at: string;
+  graded_at?: string;
+  student?: Student;
+}
+
+export interface AuditLog {
+  id: number;
+  actor_id?: string;
+  actor_name?: string;
+  actor_role?: string;
+  action: string;
+  entity_table: string;
+  entity_id?: string;
+  summary: string;
+  details?: Record<string, unknown>;
+  created_at: string;
 }

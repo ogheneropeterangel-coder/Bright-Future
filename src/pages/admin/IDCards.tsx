@@ -21,20 +21,18 @@ import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { Navigate } from 'react-router-dom';
+import { getHomeRoute } from '../../lib/utils';
 
 export default function IDCards() {
   const { profile, settings } = useAuth();
   const canManage = profile?.role === 'admin' || profile?.role === 'exam_officer';
-  
-  if (!canManage && profile) {
-    return <Navigate to="/teacher" replace />;
-  }
 
   const [classes, setClasses] = useState<Class[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState<number | null>(null);
+  const [bulkGenerating, setBulkGenerating] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
   // Validation States
@@ -44,13 +42,15 @@ export default function IDCards() {
   const scannerRef = useRef<Html5QrcodeScanner | null>(null);
 
   useEffect(() => {
-    fetchInitialData();
+    if (canManage) {
+      fetchInitialData();
+    }
     return () => {
       if (scannerRef.current) {
         scannerRef.current.clear();
       }
     };
-  }, []);
+  }, [canManage]);
 
   useEffect(() => {
     if (showScanner) {
@@ -76,19 +76,28 @@ export default function IDCards() {
     try {
       let regNumber = '';
       
-      // Try to parse as JSON first (handles both old and new formats)
-      try {
-        const data = JSON.parse(decodedText);
-        // New cards use 'reg', old cards used 'id' for admission number
-        regNumber = data.reg || data.id?.toString() || '';
-        
-        // If it looks like a new format but missing reg, or just suspicious
-        if (!regNumber && data.admission_number) {
-          regNumber = data.admission_number;
+      if (decodedText.includes('verify-report') && decodedText.includes('adm=')) {
+        try {
+          const parsedUrl = new URL(decodedText);
+          regNumber = parsedUrl.searchParams.get('adm') || '';
+        } catch {
+          const match = decodedText.match(/adm=([^&]+)/i);
+          if (match) regNumber = decodeURIComponent(match[1]);
         }
-      } catch (e) {
-        // Not JSON, treat as raw admission number
-        regNumber = decodedText.trim();
+      }
+
+      if (!regNumber) {
+        // Try to parse as JSON first (handles both old and new formats)
+        try {
+          const data = JSON.parse(decodedText);
+          regNumber = data.reg || data.id?.toString() || '';
+          if (!regNumber && data.admission_number) {
+            regNumber = data.admission_number;
+          }
+        } catch {
+          // Not JSON, treat as raw admission number
+          regNumber = decodedText.trim();
+        }
       }
 
       if (regNumber) {
@@ -121,7 +130,7 @@ export default function IDCards() {
       // First try exact match
       let { data, error } = await supabase
         .from('students')
-        .select('*, class:classes(class_name)')
+        .select('*, class:classes!class_id(class_name)')
         .eq('admission_number', regNumber)
         .maybeSingle();
 
@@ -129,7 +138,7 @@ export default function IDCards() {
       if (!data && !error) {
         const { data: retryData, error: retryError } = await supabase
           .from('students')
-          .select('*, class:classes(class_name)')
+          .select('*, class:classes!class_id(class_name)')
           .ilike('admission_number', regNumber)
           .maybeSingle();
         data = retryData;
@@ -160,13 +169,24 @@ export default function IDCards() {
   }
 
   useEffect(() => {
-    fetchStudents();
-  }, [selectedClass]);
+    if (canManage) {
+      fetchStudents();
+    }
+  }, [selectedClass, canManage]);
+
+  if (!canManage && profile) {
+    return <Navigate to={getHomeRoute(profile.role)} replace />;
+  }
 
   async function fetchStudents() {
     setLoading(true);
     try {
-      let query = supabase.from('students').select('*, class:classes(class_name)');
+      let query = supabase
+        .from('students')
+        .select('*, class:classes!class_id(class_name)')
+        .neq('status', 'Graduated')
+        .neq('status', 'Withdrawn')
+        .order('first_name');
       
       if (selectedClass !== 'all') {
         query = query.eq('class_id', selectedClass);
@@ -174,12 +194,113 @@ export default function IDCards() {
 
       const { data, error } = await query;
       if (error) throw error;
-      setStudents(data || []);
+      const activeOnly = (data || []).filter((s: Student) => !s.status || s.status === 'Active');
+      setStudents(activeOnly);
     } catch (error: any) {
       toast.error('Error fetching students: ' + error.message);
     } finally {
       setLoading(false);
     }
+  }
+
+  function getPdfImageFormat(url: string): 'JPEG' | 'PNG' {
+    const lower = url.toLowerCase();
+    if (lower.includes('image/jpeg') || lower.includes('image/jpg') || lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
+      return 'JPEG';
+    }
+    return 'PNG';
+  }
+
+  async function renderIDCardPage(doc: jsPDF, student: any) {
+    const headerColor = settings?.id_card_header_color || '#1B4FD8';
+    const accentColor = settings?.id_card_accent_color || '#22C55E';
+    const textColor = settings?.id_card_primary_text_color || '#1E293B';
+    const fontStyle = settings?.id_card_font_style || 'helvetica';
+
+    // Background
+    doc.setFillColor(255, 255, 255);
+    doc.rect(0, 0, 54, 86, 'F');
+
+    // Top Decorative Shape
+    doc.setFillColor(headerColor);
+    doc.rect(0, 0, 54, 25, 'F');
+    
+    // Bottom Decorative Shape
+    doc.setFillColor(accentColor);
+    doc.rect(0, 82, 54, 4, 'F');
+
+    // School Logo (if exists)
+    if (settings?.school_logo_url) {
+      try {
+        doc.addImage(settings.school_logo_url, getPdfImageFormat(settings.school_logo_url), 4, 3, 10, 10);
+      } catch (e) {
+        console.warn('Could not load logo for PDF', e);
+      }
+    }
+
+    // School Name
+    doc.setTextColor(255, 255, 255);
+    doc.setFont(fontStyle, 'bold');
+    const schoolName = (settings?.school_name || 'BRIGHT FUTURE COLLEGE').toUpperCase();
+    doc.setFontSize(schoolName.length > 20 ? 7 : 9);
+    doc.text(schoolName, 30, 8, { align: 'center', maxWidth: 40 });
+
+    doc.setFontSize(6);
+    doc.setFont(fontStyle, 'normal');
+    doc.text((settings?.school_motto || '').toUpperCase(), 30, 13, { align: 'center', maxWidth: 40 });
+
+    // Profile Picture Box
+    doc.setDrawColor(accentColor);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(14, 20, 26, 26, 2, 2, 'D');
+    
+    // Placeholder text in box
+    doc.setTextColor(200, 200, 200);
+    doc.setFontSize(5);
+    doc.text('HOLDER PHOTO', 27, 34, { align: 'center' });
+
+    // Identity Label
+    doc.setFillColor(accentColor);
+    doc.roundedRect(15, 48, 24, 5, 1, 1, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    doc.setFont(fontStyle, 'bold');
+    doc.text('STUDENT', 27, 51.5, { align: 'center' });
+
+    // Student Name
+    doc.setTextColor(textColor);
+    doc.setFontSize(11);
+    doc.setFont(fontStyle, 'bold');
+    const fullName = `${student.first_name} ${student.last_name}`.toUpperCase();
+    doc.text(fullName, 27, 58, { align: 'center', maxWidth: 50 });
+
+    // Student Details
+    doc.setFontSize(7);
+    doc.setFont(fontStyle, 'bold');
+    doc.setTextColor(100, 116, 139);
+    doc.text('ADMISSION NO:', 10, 64);
+    doc.setTextColor(textColor);
+    doc.text(student.admission_number, 32, 64);
+
+    doc.setTextColor(100, 116, 139);
+    doc.text('CLASS / LEVEL:', 10, 68);
+    doc.setTextColor(textColor);
+    doc.text(student.class?.class_name || 'N/A', 32, 68);
+
+    // QR Code
+    const qrData = JSON.stringify({
+      id: student.id,
+      reg: student.admission_number,
+      type: 'student_id'
+    });
+    const qrDataUrl = await QRCode.toDataURL(qrData);
+    doc.addImage(qrDataUrl, 'PNG', 36, 70, 12, 12);
+
+    // Signatures
+    doc.setDrawColor(200, 200, 200);
+    doc.line(5, 78, 20, 78);
+    doc.setFontSize(4);
+    doc.text('PRINCIPAL', 12.5, 80, { align: 'center' });
   }
 
   async function generateIDCard(student: any) {
@@ -190,97 +311,7 @@ export default function IDCards() {
         unit: 'mm',
         format: [54, 86] // CR80 Standard ID Card Size
       });
-
-      const headerColor = settings?.id_card_header_color || '#1B4FD8';
-      const accentColor = settings?.id_card_accent_color || '#22C55E';
-      const textColor = settings?.id_card_primary_text_color || '#1E293B';
-      const fontStyle = settings?.id_card_font_style || 'helvetica';
-
-      // Background
-      doc.setFillColor(255, 255, 255);
-      doc.rect(0, 0, 54, 86, 'F');
-
-      // Top Decorative Shape
-      doc.setFillColor(headerColor);
-      doc.rect(0, 0, 54, 25, 'F');
-      
-      // Bottom Decorative Shape
-      doc.setFillColor(accentColor);
-      doc.rect(0, 82, 54, 4, 'F');
-
-      // School Logo (if exists)
-      if (settings?.school_logo_url) {
-        try {
-          doc.addImage(settings.school_logo_url, 'PNG', 4, 3, 10, 10);
-        } catch (e) {
-          console.warn('Could not load logo for PDF', e);
-        }
-      }
-
-      // School Name
-      doc.setTextColor(255, 255, 255);
-      doc.setFont(fontStyle, 'bold');
-      const schoolName = (settings?.school_name || 'BRIGHT FUTURE COLLEGE').toUpperCase();
-      doc.setFontSize(schoolName.length > 20 ? 7 : 9);
-      doc.text(schoolName, 30, 8, { align: 'center', maxWidth: 40 });
-
-      doc.setFontSize(6);
-      doc.setFont(fontStyle, 'normal');
-      doc.text((settings?.school_motto || '').toUpperCase(), 30, 13, { align: 'center', maxWidth: 40 });
-
-      // Profile Picture Box
-      doc.setDrawColor(accentColor);
-      doc.setLineWidth(0.5);
-      doc.roundedRect(14, 20, 26, 26, 2, 2, 'D');
-      
-      // Placeholder text or icon in box
-      doc.setTextColor(200, 200, 200);
-      doc.setFontSize(5);
-      doc.text('HOLDER PHOTO', 27, 34, { align: 'center' });
-
-      // Identity Label
-      doc.setFillColor(accentColor);
-      doc.roundedRect(15, 48, 24, 5, 1, 1, 'F');
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(7);
-      doc.setFont(fontStyle, 'bold');
-      doc.text('STUDENT', 27, 51.5, { align: 'center' });
-
-      // Student Name
-      doc.setTextColor(textColor);
-      doc.setFontSize(11);
-      doc.setFont(fontStyle, 'bold');
-      const fullName = `${student.first_name} ${student.last_name}`.toUpperCase();
-      doc.text(fullName, 27, 58, { align: 'center', maxWidth: 50 });
-
-      // Student Details
-      doc.setFontSize(7);
-      doc.setFont(fontStyle, 'bold');
-      doc.setTextColor(100, 116, 139);
-      doc.text('ADMISSION NO:', 10, 64);
-      doc.setTextColor(textColor);
-      doc.text(student.admission_number, 32, 64);
-
-      doc.setTextColor(100, 116, 139);
-      doc.text('CLASS / LEVEL:', 10, 68);
-      doc.setTextColor(textColor);
-      doc.text(student.class?.class_name || 'N/A', 32, 68);
-
-      // QR Code
-      const qrData = JSON.stringify({
-        id: student.id,
-        reg: student.admission_number,
-        type: 'student_id'
-      });
-      const qrDataUrl = await QRCode.toDataURL(qrData);
-      doc.addImage(qrDataUrl, 'PNG', 36, 70, 12, 12);
-
-      // Signatures
-      doc.setDrawColor(200, 200, 200);
-      doc.line(5, 78, 20, 78);
-      doc.setFontSize(4);
-      doc.text('PRINCIPAL', 12.5, 80, { align: 'center' });
-
+      await renderIDCardPage(doc, student);
       doc.save(`ID_${student.admission_number}.pdf`);
       toast.success('ID Card generated successfully');
     } catch (error: any) {
@@ -290,22 +321,40 @@ export default function IDCards() {
     }
   }
 
-  async function generateBulkIDCards() {
-    if (students.length === 0) return;
-    toast.info('Generating bulk ID cards, please wait...');
-    const limit = 10;
-    const toGen = students.slice(0, limit);
-    for (const student of toGen) {
-      await generateIDCard(student);
-    }
-    if (students.length > limit) {
-      toast.warning(`Generated first ${limit} ID cards. Bulk generation is limited for performance.`);
-    }
-  }
-
   const filteredStudents = students.filter(s =>
     `${s.first_name} ${s.last_name} ${s.admission_number}`.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  async function generateBulkIDCards() {
+    if (filteredStudents.length === 0) return;
+    setBulkGenerating(true);
+    toast.info('Generating multi-page ID card PDF, please wait...');
+    try {
+      const limit = 50;
+      const toGen = filteredStudents.slice(0, limit);
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: [54, 86]
+      });
+
+      for (let i = 0; i < toGen.length; i++) {
+        if (i > 0) doc.addPage([54, 86], 'portrait');
+        await renderIDCardPage(doc, toGen[i]);
+      }
+
+      doc.save(`ID_Cards_Batch_${toGen.length}.pdf`);
+      if (filteredStudents.length > limit) {
+        toast.warning(`Generated first ${limit} ID cards in a combined PDF. Filter by class to print remaining students.`);
+      } else {
+        toast.success(`Generated ${toGen.length} ID cards in one PDF`);
+      }
+    } catch (error: any) {
+      toast.error('Error generating bulk ID cards: ' + error.message);
+    } finally {
+      setBulkGenerating(false);
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -326,11 +375,11 @@ export default function IDCards() {
           </button>
           <button
             onClick={generateBulkIDCards}
-            disabled={students.length === 0}
+            disabled={filteredStudents.length === 0 || bulkGenerating}
             className="flex items-center gap-2 px-4 py-2 bg-[#1B4FD8] text-white text-sm font-semibold rounded-lg hover:bg-[#1846C2] transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
           >
-            <Printer className="w-4 h-4" />
-            Bulk Generate (Max 10)
+            {bulkGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+            Bulk Generate PDF ({Math.min(filteredStudents.length, 50)})
           </button>
         </div>
       </header>
@@ -438,27 +487,47 @@ export default function IDCards() {
                       <p className="text-sm text-rose-700 mt-1">{scannedResult.message}</p>
                     </div>
                   ) : (
-                    <div className="p-5 bg-emerald-50 rounded-xl border border-emerald-200">
+                    <div className={`p-5 rounded-xl border ${
+                      scannedResult.status === 'Withdrawn'
+                        ? 'bg-rose-50 border-rose-200'
+                        : scannedResult.status === 'Graduated'
+                        ? 'bg-amber-50 border-amber-200'
+                        : 'bg-emerald-50 border-emerald-200'
+                    }`}>
                       <div className="flex flex-col items-center text-center mb-4">
-                        <CheckCircle className="w-10 h-10 text-[#16A34A] mb-2" />
-                        <h3 className="text-base font-bold text-emerald-950">Identity Verified</h3>
-                        <span className="mt-1.5 px-2.5 py-0.5 bg-[#16A34A] text-white text-xs font-semibold rounded-md">
-                          Active Student
+                        {scannedResult.status === 'Withdrawn' ? (
+                          <AlertCircle className="w-10 h-10 text-rose-600 mb-2" />
+                        ) : (
+                          <CheckCircle className={`w-10 h-10 mb-2 ${
+                            scannedResult.status === 'Graduated' ? 'text-amber-600' : 'text-[#16A34A]'
+                          }`} />
+                        )}
+                        <h3 className={`text-base font-bold ${
+                          scannedResult.status === 'Withdrawn' ? 'text-rose-950' :
+                          scannedResult.status === 'Graduated' ? 'text-amber-950' : 'text-emerald-950'
+                        }`}>
+                          {scannedResult.status === 'Withdrawn' ? 'Withdrawn Student ID' : 'Identity Verified'}
+                        </h3>
+                        <span className={`mt-1.5 px-2.5 py-0.5 text-white text-xs font-semibold rounded-md ${
+                          scannedResult.status === 'Withdrawn' ? 'bg-rose-600' :
+                          scannedResult.status === 'Graduated' ? 'bg-amber-600' : 'bg-[#16A34A]'
+                        }`}>
+                          {scannedResult.status || 'Active'} Student
                         </span>
                       </div>
 
                       <div className="space-y-2.5 text-sm">
-                        <div className="flex justify-between items-center py-2 border-b border-emerald-200/70">
-                          <span className="text-emerald-800 text-xs font-medium">Full Name</span>
-                          <span className="font-semibold text-emerald-950">{scannedResult.first_name} {scannedResult.last_name}</span>
+                        <div className="flex justify-between items-center py-2 border-b border-slate-200/70">
+                          <span className="text-slate-600 text-xs font-medium">Full Name</span>
+                          <span className="font-semibold text-[#1E293B]">{scannedResult.first_name} {scannedResult.last_name}</span>
                         </div>
-                        <div className="flex justify-between items-center py-2 border-b border-emerald-200/70">
-                          <span className="text-emerald-800 text-xs font-medium">Admission No.</span>
-                          <span className="font-mono font-semibold text-emerald-950 tabular-nums">{scannedResult.admission_number}</span>
+                        <div className="flex justify-between items-center py-2 border-b border-slate-200/70">
+                          <span className="text-slate-600 text-xs font-medium">Admission No.</span>
+                          <span className="font-mono font-semibold text-[#1E293B] tabular-nums">{scannedResult.admission_number}</span>
                         </div>
                         <div className="flex justify-between items-center py-2">
-                          <span className="text-emerald-800 text-xs font-medium">Class Level</span>
-                          <span className="font-semibold text-emerald-950">{scannedResult.class?.class_name || 'N/A'}</span>
+                          <span className="text-slate-600 text-xs font-medium">Class Level</span>
+                          <span className="font-semibold text-[#1E293B]">{scannedResult.class?.class_name || 'N/A'}</span>
                         </div>
                       </div>
                     </div>

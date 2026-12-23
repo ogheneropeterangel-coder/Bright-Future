@@ -79,13 +79,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Profile missing - try to create it from auth metadata
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          const derivedRole = user.email?.toLowerCase().endsWith('@school.com') ? 'student' : 'teacher';
           const { data: newProfile, error: createError } = await supabase
             .from('profiles')
             .upsert([{
               id: user.id,
               name: user.user_metadata?.name || 'User',
+              username: user.user_metadata?.username || null,
               email: user.email || '',
-              role: user.user_metadata?.role || 'teacher'
+              role: derivedRole
             }])
             .select()
             .maybeSingle();

@@ -21,10 +21,10 @@ import {
   X,
   GraduationCap
 } from 'lucide-react';
-import { GoogleGenAI, Type } from "@google/genai";
 import { Toaster, toast } from 'sonner';
 import { Announcement } from '../../types';
 import { DashboardSkeleton } from '../../components/ui/LoadingStates';
+import { computeFeeSummary, getRowScoreTotal } from '../../lib/utils';
 import {
   BarChart,
   Bar,
@@ -65,13 +65,16 @@ export default function AdminDashboard() {
   const [newAnnouncement, setNewAnnouncement] = useState({
     title: '',
     content: '',
-    target_role: 'all' as 'all' | 'teacher' | 'student'
+    target_role: 'all' as 'all' | 'teacher' | 'student' | 'parent'
   });
   const [isPosting, setIsPosting] = useState(false);
 
   useEffect(() => {
     async function fetchStats() {
       try {
+        const term = settings?.current_term || '1st';
+        const session = settings?.current_session || '2025/2026';
+
         const [
           studentsRes,
           teachersRes,
@@ -87,10 +90,10 @@ export default function AdminDashboard() {
           supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'teacher'),
           supabase.from('classes').select('*', { count: 'exact', head: true }),
           supabase.from('subjects').select('*', { count: 'exact', head: true }),
-          supabase.from('classes').select('id, class_name, students!class_id(id, first_name, last_name, admission_number)'),
-          supabase.from('fee_standards').select('*').eq('term', settings?.current_term || '1st').eq('session', settings?.current_session || '2025/2026'),
-          supabase.from('fee_records').select('*').eq('term', settings?.current_term || '1st').eq('session', settings?.current_session || '2025/2026'),
-          supabase.from('results').select('*, students(first_name, last_name, class_id)'),
+          supabase.from('classes').select('id, class_name, students!class_id(id, first_name, last_name, admission_number, status)'),
+          supabase.from('fee_standards').select('*').eq('term', term).eq('session', session),
+          supabase.from('fee_records').select('*').eq('term', term).eq('session', session),
+          supabase.from('results').select('*, students(first_name, last_name, class_id)').eq('term', term).eq('session', session),
           supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(5)
         ]);
 
@@ -110,29 +113,24 @@ export default function AdminDashboard() {
         if (classes && standards) {
           classes.forEach((clr: any) => {
             const standard = standards.find(s => s.class_id === clr.id);
-            if (standard) {
-              const studentsInClass = clr.students || [];
-              const classFee = Number(standard.amount);
-              expectedRevenue += studentsInClass.length * classFee;
+            const activeStudentsInClass = (clr.students || []).filter((s: any) => !s.status || s.status === 'Active');
+            activeStudentsInClass.forEach((student: any) => {
+              const record = feeRecords?.find(r => r.student_id === student.id);
+              const fee = computeFeeSummary(record, standard);
+              expectedRevenue += fee.netPayable;
 
-              studentsInClass.forEach((student: any) => {
-                const record = feeRecords?.find(r => r.student_id === student.id);
-                const paid = record ? Number(record.amount_paid) : 0;
-                const balance = classFee - paid;
-
-                if (balance > 0) {
-                  outstandingList.push({
-                    id: student.id,
-                    name: `${student.first_name} ${student.last_name}`,
-                    class: clr.class_name,
-                    total: classFee,
-                    paid,
-                    balance,
-                    status: record?.status || 'Not Paid'
-                  });
-                }
-              });
-            }
+              if (fee.balance > 0) {
+                outstandingList.push({
+                  id: student.id,
+                  name: `${student.first_name} ${student.last_name}`,
+                  class: clr.class_name,
+                  total: fee.netPayable,
+                  paid: fee.amountPaid,
+                  balance: fee.balance,
+                  status: fee.status
+                });
+              }
+            });
           });
         }
 
@@ -165,23 +163,20 @@ export default function AdminDashboard() {
           collectedRevenue
         });
 
-        const scoreTotal = (r: any) =>
-          (Number(r.assgnt1_score) || 0) +
-          (Number(r.assgnt2_score) || 0) +
-          (Number(r.ca1_score) || 0) +
-          (Number(r.ca2_score) || 0) +
-          (Number(r.exam_score) || 0);
+        const scoreTotal = (r: any) => getRowScoreTotal(r);
 
         if (classes) {
           setClassData(classes.map((c: any) => ({
             name: c.class_name,
-            students: c.students?.length || 0
+            students: (c.students || []).filter((s: any) => !s.status || s.status === 'Active').length
           })));
 
           if (allResultsData) {
             const topStudentsList: any[] = [];
             classes.forEach((cls: any) => {
-              const classResults = allResultsData.filter((r: any) => r.students && (r.students as any).class_id === cls.id);
+              const classResults = allResultsData.filter(
+                (r: any) => r.students && (r.class_id ? r.class_id === cls.id : (r.students as any).class_id === cls.id)
+              );
               if (classResults.length > 0) {
                 const studentScores: Record<number, any> = {};
                 classResults.forEach((r: any) => {
@@ -248,43 +243,32 @@ export default function AdminDashboard() {
   async function generateInsight(student: any) {
     setAnalyzingId(student.id);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const model = "gemini-3.1-pro-preview";
-
-      const prompt = `You are an expert Educational Analyst. Analyze the performance of a top-performing student:
-      Student Name: ${student.name}
-      Class: ${student.class}
-      Total Aggregate Score: ${student.total.toFixed(1)}
-      Average Score: ${student.average.toFixed(1)}
-
-      Provide a brief (2-3 sentences) professional insight into their academic excellence and potential areas for further enrichment.`;
-
-      const result = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              insight: {
-                type: Type.STRING,
-                description: "A brief professional insight into the student's performance."
-              }
-            },
-            required: ["insight"]
-          }
-        }
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/ai/student-insight', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: student.name,
+          className: student.class,
+          total: student.total,
+          average: student.average,
+        }),
       });
 
-      const text = result.text;
-      if (text) {
-        const parsed = JSON.parse(text);
-        setAiInsights(prev => ({ ...prev, [student.id]: parsed.insight }));
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Failed to generate insight');
       }
-    } catch (error) {
+
+      if (payload?.insight) {
+        setAiInsights(prev => ({ ...prev, [student.id]: payload.insight }));
+      }
+    } catch (error: any) {
       console.error('AI Insight Error:', error);
-      setAiInsights(prev => ({ ...prev, [student.id]: "Consistent academic mastery across recorded subjects with strong overall average performance." }));
+      toast.error(error?.message || 'Unable to generate AI insight right now.');
     } finally {
       setAnalyzingId(null);
     }
@@ -720,9 +704,10 @@ export default function AdminDashboard() {
                   onChange={(e) => setNewAnnouncement({ ...newAnnouncement, target_role: e.target.value as any })}
                   className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#1B4FD8]/20 focus:border-[#1B4FD8] outline-none text-sm text-[#1E293B]"
                 >
-                  <option value="all">Everyone (Teachers & Students)</option>
+                  <option value="all">Everyone (Staff, Students & Parents)</option>
                   <option value="teacher">Teachers Only</option>
                   <option value="student">Students Only</option>
+                  <option value="parent">Parents Only</option>
                 </select>
               </div>
 

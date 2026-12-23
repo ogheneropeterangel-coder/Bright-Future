@@ -19,6 +19,7 @@ import {
 import { Toaster, toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
 import { Navigate } from 'react-router-dom';
+import { getHomeRoute } from '../../lib/utils';
 
 export default function Teachers() {
   const { profile } = useAuth();
@@ -49,13 +50,18 @@ export default function Teachers() {
     subject_ids: [] as number[],
   });
 
-  if (!canManage && profile) {
-    return <Navigate to="/teacher" replace />;
-  }
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [staffToDelete, setStaffToDelete] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (canManage) {
+      fetchData();
+    }
+  }, [canManage]);
+
+  if (!canManage && profile) {
+    return <Navigate to={getHomeRoute(profile.role)} replace />;
+  }
 
   async function fetchData() {
     try {
@@ -313,9 +319,6 @@ export default function Teachers() {
     });
     setIsModalOpen(true);
   };
-
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [staffToDelete, setStaffToDelete] = useState<string | null>(null);
 
   async function handleDelete(id: string) {
     if (!canManage) {

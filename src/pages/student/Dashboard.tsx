@@ -11,12 +11,22 @@ import {
   CheckCircle2,
   Lock,
   Wallet,
-  Megaphone
+  Megaphone,
+  FileDown,
+  Receipt
 } from 'lucide-react';
 import AIHomeworkHelper from '../../components/AIHomeworkHelper';
-import { Announcement } from '../../types';
+import { Announcement, FeeStandard } from '../../types';
 import { DashboardSkeleton } from '../../components/ui/LoadingStates';
 import { ReportCardDocument } from '../../components/ReportCardDocument';
+import {
+  getAcademicSessions,
+  formatOrdinal,
+  computeCompetitionRanks,
+  computeFeeSummary,
+  getRowScoreTotal
+} from '../../lib/utils';
+import { downloadSingleReportCardPDF } from '../../lib/reportCardPdf';
 
 export default function StudentDashboard() {
   const { profile } = useAuth();
@@ -32,33 +42,23 @@ export default function StudentDashboard() {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [classResults, setClassResults] = useState<any[]>([]);
   const [classStudents, setClassStudents] = useState<any[]>([]);
+  const [rpcRanking, setRpcRanking] = useState<{
+    overall_position: number | null;
+    total_students: number;
+    subject_positions: Record<string, number>;
+  } | null>(null);
   const [feeRecord, setFeeRecord] = useState<any>(null);
-  const [feeStandard, setFeeStandard] = useState<number>(0);
-  const [isRestricted, setIsRestricted] = useState(false);
+  const [feeStandard, setFeeStandard] = useState<FeeStandard | null>(null);
+  const [feeTransactions, setFeeTransactions] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-
-  useEffect(() => {
-    const totalRequired = feeRecord?.total_amount ? Number(feeRecord.total_amount) : feeStandard;
-    if (feeRecord) {
-      setIsRestricted(feeRecord.status === 'Not Paid');
-    } else if (totalRequired > 0) {
-      setIsRestricted(true);
-    } else {
-      setIsRestricted(false);
-    }
-  }, [feeRecord, feeStandard]);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const filteredResults = useMemo(
     () => results.filter(r => r.term === selectedTerm && r.session === selectedSession),
     [results, selectedTerm, selectedSession]
   );
 
-  const getScoreTotal = (r: any) =>
-    Number(r?.assgnt1_score || 0) +
-    Number(r?.assgnt2_score || 0) +
-    Number(r?.ca1_score || 0) +
-    Number(r?.ca2_score || 0) +
-    Number(r?.exam_score || 0);
+  const getScoreTotal = (r: any) => getRowScoreTotal(r);
 
   const calculateTotal = () => filteredResults.reduce((acc, curr) => acc + getScoreTotal(curr), 0);
   const calculateAverage = () => {
@@ -67,49 +67,54 @@ export default function StudentDashboard() {
   };
 
   const calculatePosition = () => {
-    if (!studentData || classResults.length === 0) return { rank: '-', total: classStudents.length };
+    const totalStudents = rpcRanking?.total_students || classStudents.length;
+    if (!studentData || filteredResults.length === 0) {
+      return { rank: '-', total: totalStudents };
+    }
 
-    const averages = classStudents.map(s => {
-      const studentResults = classResults.filter(r => r.student_id === s.id && getScoreTotal(r) > 0);
-      if (studentResults.length === 0) return { id: s.id, avg: 0 };
-      const total = studentResults.reduce((acc, r) => acc + getScoreTotal(r), 0);
-      return { id: s.id, avg: total / studentResults.length };
-    });
+    if (rpcRanking?.overall_position) {
+      return { rank: formatOrdinal(rpcRanking.overall_position), total: totalStudents };
+    }
 
-    const sorted = [...averages].sort((a, b) => b.avg - a.avg);
-    const rank = sorted.findIndex(s => s.id === studentData.id) + 1;
+    if (classResults.length === 0) return { rank: '-', total: totalStudents };
 
-    if (rank === 0) return { rank: '-', total: classStudents.length };
+    const averages = classStudents
+      .map(s => {
+        const studentResults = classResults.filter(r => r.student_id === s.id && getScoreTotal(r) > 0);
+        if (studentResults.length === 0) return null;
+        const total = studentResults.reduce((acc, r) => acc + getScoreTotal(r), 0);
+        return { id: s.id, score: total / studentResults.length };
+      })
+      .filter((item): item is { id: number; score: number } => item !== null);
 
-    const j = rank % 10, k = rank % 100;
-    let rankStr = rank.toString();
-    if (j === 1 && k !== 11) rankStr = rank + 'st';
-    else if (j === 2 && k !== 12) rankStr = rank + 'nd';
-    else if (j === 3 && k !== 13) rankStr = rank + 'rd';
-    else rankStr = rank + 'th';
+    const rankMap = computeCompetitionRanks(averages);
+    const rank = rankMap.get(studentData.id);
+    if (!rank) return { rank: '-', total: totalStudents };
 
-    return { rank: rankStr, total: classStudents.length };
+    return { rank: formatOrdinal(rank), total: totalStudents };
   };
 
   const calculateSubjectPosition = (subjectId: number, score: number) => {
+    if (score <= 0) return '-';
+
+    const rpcPos = rpcRanking?.subject_positions?.[String(subjectId)];
+    if (rpcPos) return formatOrdinal(rpcPos);
+
     if (classResults.length === 0) return '-';
 
-    const subjectScores = classResults
+    const subjectEntries = classResults
       .filter(r => r.subject_id === subjectId && getScoreTotal(r) > 0)
-      .map(r => getScoreTotal(r));
+      .map(r => ({ id: r.student_id as number, score: getScoreTotal(r) }));
 
-    if (subjectScores.length === 0) return '-';
+    if (subjectEntries.length === 0) return '-';
 
-    const sortedScores = [...subjectScores].sort((a, b) => b - a);
-    const rank = sortedScores.indexOf(score) + 1;
+    const rankMap = computeCompetitionRanks(subjectEntries);
+    if (studentData?.id && rankMap.has(studentData.id)) {
+      return formatOrdinal(rankMap.get(studentData.id)!);
+    }
 
-    if (rank === 0) return '-';
-
-    const j = rank % 10, k = rank % 100;
-    if (j === 1 && k !== 11) return rank + 'st';
-    if (j === 2 && k !== 12) return rank + 'nd';
-    if (j === 3 && k !== 13) return rank + 'rd';
-    return rank + 'th';
+    const higherCount = subjectEntries.filter(e => e.score > score).length;
+    return formatOrdinal(higherCount + 1);
   };
 
   const getRemark = (score: number) => {
@@ -125,12 +130,8 @@ export default function StudentDashboard() {
   };
 
   const sessions = useMemo(
-    () =>
-      Array.from({ length: 5 }, (_, i) => {
-        const year = new Date().getFullYear() - i;
-        return `${year}/${year + 1}`;
-      }),
-    []
+    () => getAcademicSessions(settings?.current_session),
+    [settings?.current_session]
   );
 
   const terms = ['1st', '2nd', '3rd'];
@@ -143,31 +144,68 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     async function fetchStudentData() {
-      if (!profile || !profile.username) return;
+      const rawIdentifier =
+        profile?.username?.trim() ||
+        (profile?.email?.toLowerCase().endsWith('@school.com')
+          ? profile.email.replace(/@school\.com$/i, '').trim()
+          : '');
+
+      if (!profile || !rawIdentifier) {
+        setLoading(false);
+        return;
+      }
 
       try {
         setLoading(true);
+        const escapedUsername = rawIdentifier.replace(/[\\%_]/g, '\\$&');
         const [settingsRes, studentRes] = await Promise.all([
           supabase.from('settings').select('*').single(),
-          supabase.from('students').select('*, class:classes(*)').eq('admission_number', profile.username).maybeSingle()
+          supabase
+            .from('students')
+            .select('*, class:classes!class_id(*)')
+            .ilike('admission_number', escapedUsername)
+            .maybeSingle(),
         ]);
 
-        let termToUse = selectedTerm;
-        let sessionToUse = selectedSession;
+        let termToUse = selectedTerm || settingsRes.data?.current_term || '1st';
+        let sessionToUse = selectedSession || settingsRes.data?.current_session || '2025/2026';
 
         if (settingsRes.data) {
           setSettings(settingsRes.data);
           if (!selectedTerm) {
-            termToUse = settingsRes.data.current_term;
+            termToUse = settingsRes.data.current_term || '1st';
             setSelectedTerm(termToUse);
           }
           if (!selectedSession) {
-            sessionToUse = settingsRes.data.current_session;
+            sessionToUse = settingsRes.data.current_session || '2025/2026';
             setSelectedSession(sessionToUse);
           }
         }
 
-        const student = studentRes.data;
+        let student = studentRes.data;
+
+        if (!student && studentRes.error) {
+          console.warn('Embedded student class lookup failed, retrying separately:', studentRes.error.message);
+          const { data: plainStudent } = await supabase
+            .from('students')
+            .select('*')
+            .ilike('admission_number', escapedUsername)
+            .maybeSingle();
+
+          if (plainStudent) {
+            let classRow = null;
+            if (plainStudent.class_id) {
+              const { data: clsData } = await supabase
+                .from('classes')
+                .select('*')
+                .eq('id', plainStudent.class_id)
+                .maybeSingle();
+              classRow = clsData;
+            }
+            student = { ...plainStudent, class: classRow };
+          }
+        }
+
         if (student) {
           setStudentData(student);
 
@@ -176,6 +214,7 @@ export default function StudentDashboard() {
             psychoRes,
             classResultsRes,
             classStudentsRes,
+            rankRpcRes,
             attendanceRes,
             feeRes,
             standardRes,
@@ -183,11 +222,25 @@ export default function StudentDashboard() {
           ] = await Promise.all([
             supabase.from('results').select('*, subject:subjects(*)').eq('student_id', student.id).order('created_at', { ascending: false }),
             supabase.from('psychomotor_skills').select('*').eq('student_id', student.id).eq('term', termToUse).eq('session', sessionToUse).maybeSingle(),
-            supabase.from('results').select('*').eq('class_id', student.class_id).eq('term', termToUse).eq('session', sessionToUse),
-            supabase.from('students').select('id').eq('class_id', student.class_id),
+            student.class_id
+              ? supabase.from('results').select('*').eq('class_id', student.class_id).eq('term', termToUse).eq('session', sessionToUse)
+              : Promise.resolve({ data: [] }),
+            student.class_id
+              ? supabase.from('students').select('id').eq('class_id', student.class_id)
+              : Promise.resolve({ data: [] }),
+            student.class_id
+              ? supabase.rpc('get_student_class_rankings', {
+                  p_student_id: student.id,
+                  p_class_id: student.class_id,
+                  p_term: termToUse,
+                  p_session: sessionToUse,
+                })
+              : Promise.resolve({ data: null, error: null }),
             supabase.from('attendance').select('status').eq('student_id', student.id).eq('term', termToUse).eq('session', sessionToUse),
             supabase.from('fee_records').select('*').eq('student_id', student.id).eq('term', termToUse).eq('session', sessionToUse).maybeSingle(),
-            supabase.from('fee_standards').select('amount').eq('class_id', student.class_id).eq('term', termToUse).eq('session', sessionToUse).maybeSingle(),
+            student.class_id
+              ? supabase.from('fee_standards').select('*').eq('class_id', student.class_id).eq('term', termToUse).eq('session', sessionToUse).maybeSingle()
+              : Promise.resolve({ data: null }),
             supabase.from('announcements').select('*').or('target_role.eq.all,target_role.eq.student').limit(10)
           ]);
 
@@ -196,6 +249,7 @@ export default function StudentDashboard() {
           setPsychomotor(psychoRes.data);
           setClassResults(classResultsRes.data || []);
           setClassStudents(classStudentsRes.data || []);
+          setRpcRanking(!rankRpcRes.error && rankRpcRes.data ? rankRpcRes.data : null);
 
           if (attendanceRes.data) {
             setAttendanceStats({
@@ -205,7 +259,18 @@ export default function StudentDashboard() {
           }
 
           setFeeRecord(feeRes.data);
-          setFeeStandard(Number(standardRes.data?.amount || 0));
+          setFeeStandard(standardRes.data || null);
+
+          if (feeRes.data?.id) {
+            const { data: txData } = await supabase
+              .from('fee_transactions')
+              .select('*')
+              .eq('fee_record_id', feeRes.data.id)
+              .order('transaction_date', { ascending: false });
+            setFeeTransactions(txData || []);
+          } else {
+            setFeeTransactions([]);
+          }
 
           const finalAnnouncements = (annRes.data || [])
             .filter(a => !a.target_class_id || a.target_class_id === student.class_id)
@@ -223,51 +288,6 @@ export default function StudentDashboard() {
   }, [profile, selectedTerm, selectedSession]);
 
   if (loading) return <DashboardSkeleton />;
-
-  if (isRestricted && studentData) {
-    const requiredTotal = feeRecord?.total_amount ? Number(feeRecord.total_amount) : feeStandard;
-    const paidAmount = Number(feeRecord?.amount_paid || 0);
-    const outstanding = Math.max(0, requiredTotal - paidAmount);
-
-    return (
-      <div className="min-h-[80vh] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-white rounded-xl p-8 border border-slate-200 shadow-sm text-center space-y-6">
-          <div className="w-14 h-14 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center mx-auto border border-rose-200">
-            <Lock className="w-7 h-7" />
-          </div>
-
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-[#1E293B]">Portal Access Restricted</h1>
-            <p className="text-sm text-slate-600">
-              Access to your portal for <span className="font-semibold text-slate-900">{settings?.current_term} Term · {settings?.current_session}</span> is paused until school fees are cleared.
-            </p>
-          </div>
-
-          <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-2.5 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Total Required</span>
-              <span className="font-bold font-mono tabular-nums text-slate-900">₦{requiredTotal.toLocaleString()}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-rose-600 font-medium">Outstanding Balance</span>
-              <span className="font-bold font-mono tabular-nums text-rose-600">₦{outstanding.toLocaleString()}</span>
-            </div>
-          </div>
-
-          <div className="text-left space-y-2.5 text-xs text-slate-600">
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-3">
-              <CheckCircle2 className="w-4 h-4 text-[#22C55E] shrink-0" />
-              <span>Make payment at the Bursar's office or approved school bank account.</span>
-            </div>
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-3">
-              <CheckCircle2 className="w-4 h-4 text-[#1B4FD8] shrink-0" />
-              <span>Once verified by the Cashier, your dashboard and report cards unlock automatically.</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const pos = calculatePosition();
   const formattedReportRows = filteredResults.map(r => {
@@ -287,7 +307,45 @@ export default function StudentDashboard() {
     };
   });
 
-  const feeBalance = ((feeRecord?.total_amount ? Number(feeRecord.total_amount) : feeStandard) - Number(feeRecord?.amount_paid || 0));
+  const feeSummary = computeFeeSummary(feeRecord, feeStandard);
+  const requiredTotal = feeSummary.netPayable;
+  const paidAmount = feeSummary.amountPaid;
+  const feeBalance = feeSummary.balance;
+  const resultsLocked = feeRecord?.results_locked !== false;
+  const activeTermLabel = getTermLabel(selectedTerm || settings?.current_term || '1st');
+  const activeSessionLabel = selectedSession || settings?.current_session || '';
+
+  const handleDownloadPdf = async () => {
+    if (!studentData || resultsLocked || formattedReportRows.length === 0) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadSingleReportCardPDF({
+        schoolName: settings?.school_name || 'Bright Future College',
+        schoolAddress: settings?.school_address,
+        schoolMotto: settings?.school_motto,
+        schoolLogoUrl: settings?.school_logo_url,
+        principalSignatureUrl: settings?.principal_signature_url,
+        term: selectedTerm,
+        session: selectedSession,
+        endOfTerm: settings?.end_of_term,
+        nextTermBegins: settings?.next_term_begins,
+        studentName: `${studentData.first_name} ${studentData.last_name}`,
+        admissionNumber: studentData.admission_number,
+        className: studentData.class?.class_name || 'N/A',
+        positionRank: pos.rank,
+        positionTotal: pos.total,
+        attendancePresent: psychomotor?.total_days > 0 ? psychomotor.days_present : attendanceStats.present,
+        attendanceTotal: psychomotor?.total_days > 0 ? psychomotor.total_days : attendanceStats.total,
+        totalMarks: calculateTotal(),
+        averageScore: calculateAverage(),
+        activeReport: 'terminal',
+        results: formattedReportRows,
+        psychomotor,
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-12">
@@ -298,7 +356,8 @@ export default function StudentDashboard() {
             Welcome, {studentData ? `${studentData.first_name} ${studentData.last_name}` : profile?.name}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Track your academic performance, attendance, and termly report cards.
+            {activeTermLabel}
+            {activeSessionLabel ? ` · ${activeSessionLabel} Session` : ''} · Track your attendance, fees, and academic progress.
           </p>
         </div>
 
@@ -356,18 +415,24 @@ export default function StudentDashboard() {
             <Wallet className="w-5 h-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-slate-500">Fees Balance</p>
+            <p className="text-xs font-medium text-slate-500">Outstanding Balance</p>
             <div className="flex items-baseline justify-between gap-2">
               <p className="text-lg font-bold text-[#1E293B] font-mono tabular-nums">
-                ₦{Math.max(0, feeBalance).toLocaleString()}
+                ₦{feeBalance.toLocaleString()}
               </p>
               <span className={`text-xs font-semibold ${
-                feeRecord?.status === 'Paid' ? 'text-[#22C55E]' :
-                feeRecord?.status === 'Partial' ? 'text-amber-600' : 'text-rose-600'
+                feeSummary.isPaid ? 'text-[#22C55E]' :
+                feeSummary.status === 'Partial' ? 'text-amber-600' : 'text-rose-600'
               }`}>
-                {feeRecord?.status || 'Not Paid'}
+                {feeSummary.status}
               </span>
             </div>
+            {(requiredTotal > 0 || feeSummary.waiverAmount > 0) && (
+              <p className="text-[11px] text-slate-400 font-mono tabular-nums mt-0.5">
+                Paid ₦{paidAmount.toLocaleString()} of ₦{requiredTotal.toLocaleString()}
+                {feeSummary.waiverAmount > 0 ? ` (Waived ₦${feeSummary.waiverAmount.toLocaleString()})` : ''}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -443,9 +508,18 @@ export default function StudentDashboard() {
                 </div>
 
                 <button
+                  onClick={handleDownloadPdf}
+                  disabled={filteredResults.length === 0 || resultsLocked || downloadingPdf}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-300 text-[#1E293B] hover:bg-slate-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs whitespace-nowrap shrink-0"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span>{downloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+                </button>
+
+                <button
                   onClick={() => setIsPrintModalOpen(true)}
-                  disabled={filteredResults.length === 0 || feeRecord?.results_locked !== false}
-                  className="flex items-center gap-2 px-3.5 py-2 bg-[#1B4FD8] hover:bg-[#1846C2] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs"
+                  disabled={filteredResults.length === 0 || resultsLocked}
+                  className="flex items-center gap-2 px-3.5 py-2 bg-[#1B4FD8] hover:bg-[#1846C2] text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold text-xs whitespace-nowrap shrink-0"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Print Report</span>
@@ -453,16 +527,30 @@ export default function StudentDashboard() {
               </div>
             </div>
 
-            {feeRecord?.results_locked !== false ? (
-              <div className="py-12 text-center space-y-4 border border-dashed border-slate-200 rounded-lg bg-slate-50/50">
+            {resultsLocked ? (
+              <div className="py-10 px-4 text-center space-y-4 border border-dashed border-slate-200 rounded-lg bg-slate-50/60">
                 <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-lg flex items-center justify-center mx-auto border border-rose-200">
                   <Lock className="w-6 h-6" />
                 </div>
-                <div className="max-w-md mx-auto px-4">
+                <div className="max-w-md mx-auto">
                   <h3 className="text-base font-bold text-[#1E293B]">Results Restricted</h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Access to your academic results for {selectedTerm} Term · {selectedSession} is restricted pending school fee clearance. Visit the bursar's office to unlock.
+                    Access to your academic results for {activeTermLabel} · {activeSessionLabel} is restricted pending school fee clearance. Visit the bursar's office to unlock.
                   </p>
+                </div>
+                <div className="max-w-sm mx-auto bg-white border border-slate-200 rounded-lg p-3.5 space-y-1.5 text-xs tabular-nums">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Total Required</span>
+                    <span className="font-semibold font-mono text-[#1E293B]">₦{requiredTotal.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Amount Paid</span>
+                    <span className="font-semibold font-mono text-[#22C55E]">₦{paidAmount.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-100">
+                    <span className="font-semibold text-rose-600">Outstanding Balance</span>
+                    <span className="font-bold font-mono text-rose-600">₦{feeBalance.toLocaleString()}</span>
+                  </div>
                 </div>
               </div>
             ) : viewMode === 'table' ? (
@@ -532,7 +620,7 @@ export default function StudentDashboard() {
                 </table>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className={`overflow-x-auto ${isPrintModalOpen ? 'no-print' : ''}`}>
                 <ReportCardDocument
                   schoolName={settings?.school_name || 'Bright Future College'}
                   schoolAddress={settings?.school_address}
@@ -571,31 +659,90 @@ export default function StudentDashboard() {
               <ClipboardList className="w-4 h-4 text-slate-400" />
             </div>
 
-            <div className="divide-y divide-slate-100">
-              {results.length > 0 ? (
-                results.slice(0, 6).map((result) => {
-                  const score = getScoreTotal(result);
-                  return (
-                    <div key={result.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#1E293B] truncate">{result.subject?.subject_name}</p>
-                        <p className="text-xs text-slate-500">
-                          {result.term} Term · {result.session}
-                        </p>
+            {resultsLocked ? (
+              <div className="py-8 text-center space-y-2 border border-dashed border-slate-200 rounded-lg bg-slate-50/50 px-4">
+                <Lock className="w-5 h-5 text-rose-500 mx-auto" />
+                <p className="text-xs font-semibold text-[#1E293B]">Scores Locked</p>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Clear your outstanding balance of{' '}
+                  <span className="font-mono font-semibold text-rose-600 tabular-nums">
+                    ₦{feeBalance.toLocaleString()}
+                  </span>{' '}
+                  to view subject scores.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {results.length > 0 ? (
+                  results.slice(0, 6).map((result) => {
+                    const score = getScoreTotal(result);
+                    return (
+                      <div key={result.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#1E293B] truncate">{result.subject?.subject_name}</p>
+                          <p className="text-xs text-slate-500">
+                            {result.term} Term · {result.session}
+                          </p>
+                        </div>
+                        <span className={`font-mono text-sm font-bold tabular-nums ${
+                          score >= 70 ? 'text-[#22C55E]' :
+                          score >= 50 ? 'text-[#1B4FD8]' : 'text-amber-600'
+                        }`}>
+                          {score}%
+                        </span>
                       </div>
-                      <span className={`font-mono text-sm font-bold tabular-nums ${
-                        score >= 70 ? 'text-[#22C55E]' :
-                        score >= 50 ? 'text-[#1B4FD8]' : 'text-amber-600'
-                      }`}>
-                        {score}%
-                      </span>
-                    </div>
-                  );
-                })
-              ) : (
-                <p className="text-center py-8 text-slate-400 text-xs">No results recorded yet.</p>
-              )}
+                    );
+                  })
+                ) : (
+                  <p className="text-center py-8 text-slate-400 text-xs">No results recorded yet.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Itemized Fee & Receipt Summary */}
+          <div className="bg-white p-6 rounded-xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#1E293B]">Fee Breakdown & Receipts</h2>
+              <Receipt className="w-4 h-4 text-slate-400" />
             </div>
+
+            {feeSummary.items.length > 0 && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 text-xs tabular-nums">
+                {feeSummary.items.map((it, idx) => (
+                  <div key={idx} className="flex justify-between">
+                    <span className="text-slate-600">{it.name}</span>
+                    <span className="font-mono font-semibold text-[#1E293B]">₦{it.amount.toLocaleString()}</span>
+                  </div>
+                ))}
+                {feeSummary.waiverAmount > 0 && (
+                  <div className="flex justify-between text-[#1B4FD8] pt-1 border-t border-slate-200">
+                    <span>Waiver{feeSummary.waiverReason ? ` (${feeSummary.waiverReason})` : ''}</span>
+                    <span className="font-mono font-semibold">-₦{feeSummary.waiverAmount.toLocaleString()}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {feeTransactions.length > 0 ? (
+              <div className="divide-y divide-slate-100 text-xs tabular-nums">
+                {feeTransactions.map((tx) => (
+                  <div key={tx.id} className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-mono font-semibold text-[#1E293B]">
+                        {tx.receipt_number || `REC-${String(tx.id).padStart(5, '0')}`}
+                      </p>
+                      <p className="text-slate-500">
+                        {new Date(tx.transaction_date).toLocaleDateString()} · {tx.payment_method}
+                      </p>
+                    </div>
+                    <span className="font-mono font-bold text-[#16A34A]">₦{Number(tx.amount).toLocaleString()}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">No payments recorded for {activeTermLabel}.</p>
+            )}
           </div>
         </aside>
       </div>

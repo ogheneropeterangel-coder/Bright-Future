@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext';
+import { getAcademicSessions, getRowScoreTotal } from '../../lib/utils';
 
 export default function Transcript() {
   const { profile } = useAuth();
@@ -28,6 +29,7 @@ export default function Transcript() {
   const [students, setStudents] = useState<Student[]>([]);
   const [selectedClass, setSelectedClass] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [selectedSession, setSelectedSession] = useState('2025/2026');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [classSubjects, setClassSubjects] = useState<Subject[]>([]);
   const [cumulativeResults, setCumulativeResults] = useState<any[]>([]);
@@ -37,7 +39,7 @@ export default function Transcript() {
   // Transfer-specific states
   const [reasonForLeaving, setReasonForLeaving] = useState('Transfer to another institution');
   const [conductRecord, setConductRecord] = useState('Satisfactory');
-  const [principalComment, setPrincipalComment] = useState('He/She was an disciplined and hardworking student. Recommended for admission.');
+  const [principalComment, setPrincipalComment] = useState('He/She was a disciplined and hardworking student. Recommended for admission.');
   
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +61,9 @@ export default function Transcript() {
       ]);
       setClasses(classesRes.data || []);
       setSettings(settingsRes.data);
+      if (settingsRes.data?.current_session) {
+        setSelectedSession(settingsRes.data.current_session);
+      }
     } catch (error: any) {
       toast.error(error.message);
     } finally {
@@ -66,7 +71,8 @@ export default function Transcript() {
     }
   }
 
-  async function fetchStudents(classId: string) {
+  async function fetchStudents(classId: string, sessionOverride?: string) {
+    const activeSession = sessionOverride ?? selectedSession;
     setSelectedClass(classId);
     setSelectedStudent(null);
     setCumulativeResults([]);
@@ -74,23 +80,65 @@ export default function Transcript() {
     if (!classId) return;
 
     try {
-      const { data: studentsData, error: studentsError } = await supabase
+      const currentStudentsPromise = supabase
         .from('students')
         .select('*')
         .eq('class_id', classId)
         .order('last_name');
-      
-      if (studentsError) throw studentsError;
-      setStudents(studentsData || []);
 
-      const { data: classSubjectsData, error: classSubjectsError } = await supabase
-        .from('class_subjects')
-        .select('subject_id, subjects(*)')
-        .eq('class_id', classId);
-      
-      if (classSubjectsError) throw classSubjectsError;
+      const enrollmentPromise = activeSession && activeSession !== 'all'
+        ? supabase
+            .from('student_enrollments')
+            .select('student_id')
+            .eq('class_id', classId)
+            .eq('session', activeSession)
+        : Promise.resolve({ data: [] as any[], error: null });
 
-      const subjectsForClass = (classSubjectsData || []).map(d => {
+      const scoredResultsPromise = activeSession && activeSession !== 'all'
+        ? supabase
+            .from('results')
+            .select('student_id')
+            .eq('class_id', classId)
+            .eq('session', activeSession)
+        : Promise.resolve({ data: [] as any[], error: null });
+
+      const [studentsRes, enrollRes, scoredRes, classSubjectsRes] = await Promise.all([
+        currentStudentsPromise,
+        enrollmentPromise,
+        scoredResultsPromise,
+        supabase
+          .from('class_subjects')
+          .select('subject_id, subjects(*)')
+          .eq('class_id', classId)
+      ]);
+
+      if (studentsRes.error) throw studentsRes.error;
+      if (classSubjectsRes.error) throw classSubjectsRes.error;
+
+      const rosterMap = new Map<number, Student>();
+      (studentsRes.data || []).forEach((st: Student) => rosterMap.set(st.id, st));
+
+      const missingIds = Array.from(
+        new Set([
+          ...((enrollRes.data || []).map((e: any) => Number(e.student_id))),
+          ...((scoredRes.data || []).map((r: any) => Number(r.student_id))),
+        ])
+      ).filter((id) => id && !rosterMap.has(id));
+
+      if (missingIds.length > 0) {
+        const { data: historicalStudents } = await supabase
+          .from('students')
+          .select('*')
+          .in('id', missingIds);
+        (historicalStudents || []).forEach((st: Student) => rosterMap.set(st.id, st));
+      }
+
+      const mergedRoster = Array.from(rosterMap.values()).sort((a, b) =>
+        `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`)
+      );
+      setStudents(mergedRoster);
+
+      const subjectsForClass = (classSubjectsRes.data || []).map(d => {
         const sub = Array.isArray(d.subjects) ? d.subjects[0] : d.subjects;
         return sub as unknown as Subject;
       }).filter(Boolean) || [];
@@ -101,36 +149,59 @@ export default function Transcript() {
     }
   }
 
-  async function fetchTranscriptData(student: Student) {
+  async function fetchTranscriptData(student: Student, sessionOverride?: string) {
+    const activeSession = sessionOverride ?? selectedSession;
     setSelectedStudent(student);
     setFetchingResults(true);
     try {
-      const { data: allResults, error } = await supabase
+      let query = supabase
         .from('results')
         .select('*, subjects(subject_name)')
-        .eq('student_id', student.id)
-        .eq('session', settings?.current_session);
+        .eq('student_id', student.id);
+
+      if (activeSession && activeSession !== 'all') {
+        query = query.eq('session', activeSession);
+      }
+
+      const { data: allResults, error } = await query;
 
       if (error) throw error;
 
-      const cumulative = classSubjects.map(subject => {
-        const firstTerm = allResults?.find(r => r.subject_id === subject.id && r.term.toLowerCase().includes('1st'));
-        const secondTerm = allResults?.find(r => r.subject_id === subject.id && r.term.toLowerCase().includes('2nd'));
-        const thirdTerm = allResults?.find(r => r.subject_id === subject.id && r.term.toLowerCase().includes('3rd'));
+      const subjectMap = new Map<number, string>();
+      classSubjects.forEach((s) => subjectMap.set(s.id, s.subject_name));
+      (allResults || []).forEach((r: any) => {
+        if (r.subject_id && !subjectMap.has(r.subject_id)) {
+          const subName = Array.isArray(r.subjects) ? r.subjects[0]?.subject_name : r.subjects?.subject_name;
+          subjectMap.set(r.subject_id, subName || `Subject #${r.subject_id}`);
+        }
+      });
 
-        const getTermTotal = (r: any) =>
-          r ? (Number(r.assgnt1_score || 0) + Number(r.assgnt2_score || 0) + Number(r.ca1_score || 0) + Number(r.ca2_score || 0) + Number(r.exam_score || 0)) : 0;
+      const getTermTotal = (r: any) => getRowScoreTotal(r);
 
-        const firstTermScore = getTermTotal(firstTerm);
-        const secondTermScore = getTermTotal(secondTerm);
-        const thirdTermScore = getTermTotal(thirdTerm);
+      const averageTermList = (items: any[]) => {
+        const totals = items.map(getTermTotal).filter((v) => v > 0);
+        if (totals.length === 0) return 0;
+        return totals.reduce((a, b) => a + b, 0) / totals.length;
+      };
 
-        // Weighted calculation: 30% First, 30% Second, 40% Third
-        const cumulativeTotal = (firstTermScore * 0.3) + (secondTermScore * 0.3) + (thirdTermScore * 0.4);
+      const cumulative = Array.from(subjectMap.entries()).map(([subjectId, subjectName]) => {
+        const subRows = (allResults || []).filter((r: any) => r.subject_id === subjectId);
+        const firstTermScore = averageTermList(subRows.filter((r: any) => r.term?.toLowerCase().includes('1st')));
+        const secondTermScore = averageTermList(subRows.filter((r: any) => r.term?.toLowerCase().includes('2nd')));
+        const thirdTermScore = averageTermList(subRows.filter((r: any) => r.term?.toLowerCase().includes('3rd')));
+
+        // Weighted 30/30/40 normalized by recorded terms so mid-session transfers aren't penalized
+        const activeWeight =
+          (firstTermScore > 0 ? 0.3 : 0) +
+          (secondTermScore > 0 ? 0.3 : 0) +
+          (thirdTermScore > 0 ? 0.4 : 0);
+
+        const weightedSum = (firstTermScore * 0.3) + (secondTermScore * 0.3) + (thirdTermScore * 0.4);
+        const cumulativeTotal = activeWeight > 0 ? weightedSum / activeWeight : 0;
 
         return {
-          subject_id: subject.id,
-          subject_name: subject.subject_name,
+          subject_id: subjectId,
+          subject_name: subjectName,
           first_term: firstTermScore,
           second_term: secondTermScore,
           third_term: thirdTermScore,
@@ -196,6 +267,29 @@ export default function Transcript() {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-1 space-y-4 no-print">
           <div className="bg-white p-5 rounded-xl border border-slate-200 space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Academic Session</label>
+              <select
+                value={selectedSession}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedSession(val);
+                  if (selectedClass) {
+                    fetchStudents(selectedClass, val);
+                  }
+                  if (selectedStudent) {
+                    fetchTranscriptData(selectedStudent, val);
+                  }
+                }}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-[#1E293B] focus:bg-white focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none"
+              >
+                <option value="all">All Recorded Sessions</option>
+                {getAcademicSessions(settings?.current_session).map(sess => (
+                  <option key={sess} value={sess}>{sess}</option>
+                ))}
+              </select>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1.5">Select Class</label>
               <select
@@ -324,11 +418,11 @@ export default function Transcript() {
                         </div>
                       </div>
 
-                      <div className="w-28 text-right text-xs text-slate-500 shrink-0 tabular-nums">
+                      <div className="w-32 text-right text-xs text-slate-500 shrink-0 tabular-nums">
                         <p className="font-semibold text-[#1E293B]">Date Issued</p>
                         <p>{new Date().toLocaleDateString()}</p>
                         <p className="font-semibold text-[#1E293B] mt-2">Session</p>
-                        <p>{settings?.current_session || 'N/A'}</p>
+                        <p>{selectedSession === 'all' ? 'All Sessions' : selectedSession}</p>
                       </div>
                     </div>
 
@@ -377,7 +471,7 @@ export default function Transcript() {
                         {cumulativeResults.length === 0 ? (
                           <tr>
                             <td colSpan={7} className="px-4 py-8 text-center text-slate-500 border border-slate-200">
-                              No term scores recorded for {settings?.current_session}.
+                              No term scores recorded for {selectedSession === 'all' ? 'this student' : selectedSession}.
                             </td>
                           </tr>
                         ) : (
@@ -385,9 +479,9 @@ export default function Transcript() {
                             <tr key={idx} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}>
                               <td className="px-3 py-2.5 border border-slate-200 text-slate-500 font-medium">{idx + 1}</td>
                               <td className="px-3 py-2.5 border border-slate-200 font-semibold text-[#1E293B]">{r.subject_name}</td>
-                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.first_term || '-'}</td>
-                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.second_term || '-'}</td>
-                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.third_term || '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.first_term ? r.first_term.toFixed(1) : '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.second_term ? r.second_term.toFixed(1) : '-'}</td>
+                              <td className="px-3 py-2.5 border border-slate-200 text-center text-slate-700">{r.third_term ? r.third_term.toFixed(1) : '-'}</td>
                               <td className="px-3 py-2.5 border border-slate-200 text-center font-bold text-[#1B4FD8] text-sm">{r.cumulative.toFixed(1)}</td>
                               <td className="px-3 py-2.5 border border-slate-200 text-center">
                                 <span className={`font-semibold ${r.cumulative >= 45 ? 'text-[#16A34A]' : 'text-rose-700'}`}>
@@ -463,7 +557,16 @@ export default function Transcript() {
                         </div>
                       </div>
                       <div>
-                        <div className="h-12 border-b border-slate-400 mb-1.5" />
+                        <div className="h-12 border-b border-slate-400 mb-1.5 flex items-end justify-center pb-1">
+                          {settings?.principal_signature_url && (
+                            <img
+                              src={settings.principal_signature_url}
+                              alt="Principal Signature"
+                              className="max-h-10 object-contain"
+                              referrerPolicy="no-referrer"
+                            />
+                          )}
+                        </div>
                         <p className="font-semibold text-[#1E293B]">Principal / Head of School</p>
                         <p className="text-slate-500">Signature &amp; Date</p>
                       </div>

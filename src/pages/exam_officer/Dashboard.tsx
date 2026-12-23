@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Users, UserRound, School, BookOpen, BarChart3, PieChart as PieChartIcon, Brain, Loader2, Trophy } from 'lucide-react';
-import { GoogleGenAI, Type } from "@google/genai";
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import {
   BarChart,
   Bar,
@@ -40,6 +39,9 @@ export default function ExamOfficerDashboard() {
     async function fetchStats() {
       try {
         setLoading(true);
+        const term = settings?.current_term || '1st';
+        const session = settings?.current_session || '2025/2026';
+
         const [
           { count: studentsCount },
           { count: teachersCount },
@@ -48,14 +50,14 @@ export default function ExamOfficerDashboard() {
           { data: classes },
           { data: allResultsData }
         ] = await Promise.all([
-          supabase.from('students').select('*', { count: 'exact', head: true }),
+          supabase.from('students').select('*', { count: 'exact', head: true }).neq('status', 'Graduated').neq('status', 'Withdrawn'),
           supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'teacher'),
           supabase.from('classes').select('*', { count: 'exact', head: true }),
           supabase.from('subjects').select('*', { count: 'exact', head: true }),
-          supabase.from('classes').select('id, class_name, students!class_id(id, first_name, last_name, admission_number)'),
+          supabase.from('classes').select('id, class_name, students!class_id(id, first_name, last_name, admission_number, status)'),
           supabase.from('results').select('*, students!inner(first_name, last_name, class_id)')
-            .eq('term', settings?.current_term)
-            .eq('session', settings?.current_session)
+            .eq('term', term)
+            .eq('session', session)
         ]);
 
         setStats({
@@ -75,13 +77,13 @@ export default function ExamOfficerDashboard() {
         if (classes) {
           setClassData(classes.map((c: any) => ({
             name: c.class_name,
-            students: c.students?.length || 0
+            students: (c.students || []).filter((s: any) => !s.status || s.status === 'Active').length
           })));
 
           if (allResultsData) {
             const topStudentsList: any[] = [];
             classes.forEach((cls: any) => {
-              const classResults = allResultsData.filter((r: any) => (r.students as any).class_id === cls.id);
+              const classResults = allResultsData.filter((r: any) => (r.class_id || (r.students as any).class_id) === cls.id);
               if (classResults.length > 0) {
                 const studentScores: Record<number, any> = {};
                 classResults.forEach((r: any) => {
@@ -145,38 +147,31 @@ export default function ExamOfficerDashboard() {
   async function generateInsight(student: any) {
     setAnalyzingId(student.id);
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const model = "gemini-3.1-pro-preview";
-
-      const prompt = `You are an expert Educational Analyst. Analyze the performance of a student:
-      Student Name: ${student.name}
-      Class: ${student.class}
-      Average Score: ${student.average.toFixed(1)}
-
-      Provide a brief (2-3 sentences) professional insight.`;
-
-      const result = await ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              insight: { type: Type.STRING }
-            },
-            required: ["insight"]
-          }
-        }
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/api/ai/student-insight', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
+        body: JSON.stringify({
+          name: student.name,
+          className: student.class,
+          total: student.total,
+          average: student.average,
+        }),
       });
 
-      const text = result.text;
-      if (text) {
-        const parsed = JSON.parse(text);
-        setAiInsights(prev => ({ ...prev, [student.id]: parsed.insight }));
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Failed to generate insight');
       }
-    } catch {
-      setAiInsights(prev => ({ ...prev, [student.id]: "Consistent academic mastery across core subjects with strong overall average performance." }));
+
+      if (payload?.insight) {
+        setAiInsights(prev => ({ ...prev, [student.id]: payload.insight }));
+      }
+    } catch (error: any) {
+      toast.error(error?.message || 'Unable to generate AI insight right now.');
     } finally {
       setAnalyzingId(null);
     }

@@ -23,7 +23,7 @@ import {
   ClipboardList
 } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
-import { generateAdmissionNumber } from '../../lib/utils';
+import { generateAdmissionNumber, escapeCsvCell } from '../../lib/utils';
 import Papa from 'papaparse';
 import { useAuth } from '../../context/AuthContext';
 
@@ -149,23 +149,36 @@ export default function Students() {
     e.preventDefault();
     setIsSubmitting(true);
 
+    const trimmedPayload = {
+      first_name: formData.first_name.trim(),
+      last_name: formData.last_name.trim(),
+      middle_name: formData.middle_name.trim(),
+      gender: formData.gender,
+      class_id: formData.class_id ? parseInt(formData.class_id) : null,
+      admission_number: formData.admission_number.trim(),
+      parent_name: formData.parent_name.trim(),
+      parent_contact: formData.parent_contact.trim(),
+      address: formData.address.trim(),
+      status: formData.status,
+    };
+
+    if (!trimmedPayload.first_name || !trimmedPayload.last_name || !trimmedPayload.admission_number) {
+      toast.error('Admission number, first name, and last name are required.');
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       if (editingStudent) {
         const { error } = await supabase
           .from('students')
-          .update({
-            ...formData,
-            class_id: formData.class_id ? parseInt(formData.class_id) : null,
-          })
+          .update(trimmedPayload)
           .eq('id', editingStudent.id);
 
         if (error) throw error;
         toast.success('Student updated successfully');
       } else {
-        const { error } = await supabase.from('students').insert([{
-          ...formData,
-          class_id: formData.class_id ? parseInt(formData.class_id) : null,
-        }]);
+        const { error } = await supabase.from('students').insert([trimmedPayload]);
 
         if (error) throw error;
         toast.success('Student added successfully');
@@ -187,7 +200,11 @@ export default function Students() {
       });
       fetchData();
     } catch (error: any) {
-      toast.error(error.message);
+      if (error?.code === '23505') {
+        toast.error('This admission number already exists. Please use a unique admission number.');
+      } else {
+        toast.error(error.message);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -222,35 +239,86 @@ export default function Students() {
         setIsSubmitting(true);
 
         try {
-          const studentsToInsert = data.map(row => ({
-            first_name: row.first_name,
-            last_name: row.last_name,
-            middle_name: row.middle_name || '',
-            gender: row.gender || 'Male',
-            admission_number: row.admission_number || generateAdmissionNumber(),
-            parent_name: row.parent_name || '',
-            parent_contact: row.parent_contact || '',
-            address: row.address || '',
-          }));
+          const classMap = new Map<string, number>();
+          classes.forEach(c => {
+            classMap.set(c.class_name.trim().toLowerCase(), c.id);
+          });
+
+          const seenAdmissions = new Set(
+            students.map(s => (s.admission_number || '').trim().toLowerCase())
+          );
+
+          let skippedCount = 0;
+          const studentsToInsert: any[] = [];
+
+          for (const row of data) {
+            const firstName = String(row.first_name || '').trim();
+            const lastName = String(row.last_name || '').trim();
+            if (!firstName || !lastName) {
+              skippedCount++;
+              continue;
+            }
+
+            let adm = String(row.admission_number || '').trim();
+            while (!adm || seenAdmissions.has(adm.toLowerCase())) {
+              adm = generateAdmissionNumber();
+            }
+            seenAdmissions.add(adm.toLowerCase());
+
+            let resolvedClassId: number | null = null;
+            if (row.class_id && !Number.isNaN(Number(row.class_id))) {
+              resolvedClassId = Number(row.class_id);
+            } else if (row.class_name) {
+              resolvedClassId = classMap.get(String(row.class_name).trim().toLowerCase()) ?? null;
+            }
+
+            const rawGender = String(row.gender || '').trim();
+            const normalizedGender = rawGender === 'Female' || rawGender === 'Other' ? rawGender : 'Male';
+
+            studentsToInsert.push({
+              first_name: firstName,
+              last_name: lastName,
+              middle_name: String(row.middle_name || '').trim(),
+              gender: normalizedGender,
+              class_id: resolvedClassId,
+              admission_number: adm,
+              parent_name: String(row.parent_name || '').trim(),
+              parent_contact: String(row.parent_contact || '').trim(),
+              address: String(row.address || '').trim(),
+              status: 'Active',
+            });
+          }
+
+          if (studentsToInsert.length === 0) {
+            toast.error('No valid rows found. Ensure first_name and last_name columns are populated.');
+            return;
+          }
 
           const { error } = await supabase.from('students').insert(studentsToInsert);
           if (error) throw error;
 
-          toast.success(`${studentsToInsert.length} students uploaded successfully`);
+          toast.success(
+            skippedCount > 0
+              ? `${studentsToInsert.length} students uploaded (${skippedCount} invalid rows skipped)`
+              : `${studentsToInsert.length} students uploaded successfully`
+          );
           setIsBulkModalOpen(false);
           fetchData();
         } catch (error: any) {
           toast.error(error.message);
         } finally {
           setIsSubmitting(false);
+          if (fileInputRef.current) {
+            fileInputRef.current.value = '';
+          }
         }
       }
     });
   }
 
   const downloadTemplate = () => {
-    const headers = ['admission_number', 'first_name', 'last_name', 'middle_name', 'gender', 'parent_name', 'parent_contact', 'address'];
-    const csv = headers.join(',') + '\nADM/2024/001,John,Doe,Smith,Male,Jane Doe,08012345678,123 School Road';
+    const headers = ['admission_number', 'first_name', 'last_name', 'middle_name', 'gender', 'class_name', 'parent_name', 'parent_contact', 'address'];
+    const csv = headers.join(',') + '\nADM/2025/001,John,Doe,Smith,Male,JSS 1,Jane Doe,08012345678,123 School Road';
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -260,19 +328,20 @@ export default function Students() {
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
   };
 
   const handleExport = () => {
     const dataToExport = filteredStudents.map(s => ({
-      'Admission Number': s.admission_number,
-      'First Name': s.first_name,
-      'Last Name': s.last_name,
-      'Middle Name': s.middle_name || '',
-      'Gender': s.gender,
-      'Class': s.class?.class_name || 'Unassigned',
-      'Parent Name': s.parent_name || '',
-      'Parent Contact': s.parent_contact || '',
-      'Address': s.address || ''
+      'Admission Number': escapeCsvCell(s.admission_number),
+      'First Name': escapeCsvCell(s.first_name),
+      'Last Name': escapeCsvCell(s.last_name),
+      'Middle Name': escapeCsvCell(s.middle_name || ''),
+      'Gender': escapeCsvCell(s.gender),
+      'Class': escapeCsvCell(s.class?.class_name || 'Unassigned'),
+      'Parent Name': escapeCsvCell(s.parent_name || ''),
+      'Parent Contact': escapeCsvCell(s.parent_contact || ''),
+      'Address': escapeCsvCell(s.address || '')
     }));
 
     const csv = Papa.unparse(dataToExport);
@@ -286,6 +355,7 @@ export default function Students() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -810,6 +880,11 @@ export default function Students() {
                   className="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:border-[#1B4FD8] focus:ring-2 focus:ring-[#1B4FD8]/15 outline-none font-mono"
                   placeholder="e.g. ADM/2024/001"
                 />
+                {editingStudent && (
+                  <p className="text-[11px] text-amber-600 mt-1">
+                    Note: Changing this updates the admission number used by the student to sign in.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">First Name</label>
@@ -951,7 +1026,7 @@ export default function Students() {
               </div>
               <h3 className="text-base font-semibold text-[#1E293B] mb-1.5">Upload CSV File</h3>
               <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                Include columns: first_name, last_name, middle_name, gender, parent_name, parent_contact, address.
+                Include columns: admission_number, first_name, last_name, middle_name, gender, class_name, parent_name, parent_contact, address.
               </p>
               
               <div className="flex flex-col gap-3">
